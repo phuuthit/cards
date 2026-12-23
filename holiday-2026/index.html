@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A card for you</title>
+<style>
+  @font-face { font-family: Chewy; src: url(fonts/chewy-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+  @font-face { font-family: Caveat; font-weight: 700; src: url(fonts/caveat-latin-700-normal.woff2) format('woff2'); font-display: swap; }
+
+  :root {
+    --sky: #1b2748; --sky-2: #243463;
+    --cream: #f7efdc; --gold: #f3b93f; --ink: #3b2f2a;
+    --kraft: #cfae7e; --kraft-2: #bf9a66; --kraft-3: #a98656;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+    --star: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky); }
+  body { background: radial-gradient(120% 90% at 50% 20%, var(--sky-2), var(--sky) 70%); -webkit-tap-highlight-color: transparent; }
+  body::after { content: ''; position: fixed; inset: 0; background: var(--grain); opacity: .28; mix-blend-mode: multiply; pointer-events: none; z-index: 50; }
+
+  /* sky: paper stars that twinkle, and paper bits that fall once the card is open */
+  #sky, #fall { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .tw { position: absolute; clip-path: var(--star); animation: tw 3s ease-in-out infinite; }
+  @keyframes tw { 0%, 100% { opacity: .45; transform: scale(.8) rotate(0deg); } 50% { opacity: 1; transform: scale(1.1) rotate(12deg); } }
+  #fall { opacity: 0; transition: opacity 2s; }
+  body.open #fall { opacity: 1; }
+  .bit { position: absolute; top: -30px; background: var(--cream); border-radius: 50%; animation: fall linear infinite; }
+  .bit.s { border-radius: 0; clip-path: var(--star); background: var(--gold); }
+  @keyframes fall { from { transform: translate(0, -5vh) rotate(0deg); } to { transform: translate(var(--dx), 108vh) rotate(var(--rot)); } }
+
+  /* the stage is 720 wide and 1280 to 1600 tall (taller on phones), scaled to fit any screen */
+  #stage { position: fixed; left: 50%; top: 50%; width: 720px; height: var(--h, 1280px); transform: translate(-50%, -50%) scale(var(--s, .5)); transform-origin: 50% 50%; }
+  .paper { filter: drop-shadow(0 7px 6px rgba(0, 0, 0, .38)); }
+  img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+
+  /* ---------- envelope ---------- */
+  #env { position: absolute; inset: 0; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; color: inherit; transition: transform .9s cubic-bezier(.5, 0, .3, 1), opacity .7s .15s; }
+  #env:focus-visible .hint { text-decoration: underline; }
+  body.zoom #env { transform: scale(1.9) translateY(120px); opacity: 0; pointer-events: none; }
+  .env { position: absolute; left: 80px; top: calc(50% - 200px); width: 560px; height: 370px; perspective: 1500px; animation: bob 4s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-14px) rotate(1deg); } }
+  body.opening .env { animation-play-state: paused; }
+  .env > * { position: absolute; }
+  .env-back { inset: 0; background: var(--kraft-3); border-radius: 6px; }
+  .env-letter { left: 26px; right: 26px; top: 18px; height: 320px; background: var(--cream); border-radius: 4px; z-index: 2; transition: transform .8s cubic-bezier(.3, 1.1, .4, 1); }
+  .env-letter i { position: absolute; left: 34px; right: 34px; height: 6px; border-radius: 3px; background: rgba(59, 47, 42, .16); }
+  body.out .env-letter { transform: translateY(-250px); }
+  .env-front { inset: 0; z-index: 3; }
+  .env-front i { position: absolute; inset: 0; background: var(--kraft); clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%); border-radius: 6px; }
+  .env-flap { left: 0; right: 0; top: 0; height: 224px; z-index: 4; transform-origin: 50% 0; transition: transform .75s cubic-bezier(.5, 0, .3, 1); }
+  .env-flap i { position: absolute; inset: 0; background: var(--kraft-2); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  body.opening .env-flap { transform: rotateX(180deg); }
+  body.out .env-flap { z-index: 1; }
+  .env i::after { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .35; mix-blend-mode: multiply; }
+  .seal { left: 220px; top: 152px; width: 120px; z-index: 5; transition: transform .45s cubic-bezier(.4, 1.6, .5, 1), opacity .35s .1s; }
+  body.opening .seal { transform: scale(1.5) rotate(40deg); opacity: 0; }
+  .for { left: 0; right: 0; bottom: 22px; z-index: 4; text-align: center; font: 700 50px/1 Caveat, cursive; color: #4a3524; transform: rotate(-2deg); white-space: nowrap; }
+  .hint { position: absolute; left: 0; right: 0; top: calc(50% + 240px); text-align: center; font: 700 40px/1 Caveat, cursive; color: var(--cream); animation: pulse 1.8s ease-in-out infinite; transition: opacity .3s; }
+  @keyframes pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+  body.opening .hint { opacity: 0; animation: none; }
+
+  /* ---------- the card ---------- */
+  #card { position: absolute; inset: 0; pointer-events: none; }
+  .it { position: absolute; opacity: 0; transition: transform .9s cubic-bezier(.25, 1.25, .4, 1), opacity .5s; }
+  .it.on { opacity: 1; transform: none !important; }
+
+  .moon { left: 24px; top: 22px; width: 165px; transform: translate(-260px, -80px) rotate(-40deg); }
+  .moon img { animation: float 6s ease-in-out infinite; }
+  @keyframes float { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-10px) rotate(3deg); } }
+
+  .star { right: 50px; top: -10px; width: 112px; transform: translateY(-440px); }
+  .swing { transform-origin: 50% 0; animation: swing 3.6s ease-in-out infinite; }
+  @keyframes swing { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+  .string { display: block; width: 3px; height: 92px; margin: 0 auto -6px; background: #e9dcc0; border-radius: 2px; }
+
+  .title { left: 0; top: 186px; width: 720px; margin: 0; text-align: center; font-family: Chewy, 'Arial Rounded MT Bold', sans-serif; font-weight: 400; opacity: 1; }
+  .title span { display: block; white-space: nowrap; }
+  .l1 { font-size: 66px; line-height: 1.05; color: var(--cream); text-shadow: 0 5px 0 rgba(0, 0, 0, .28); }
+  .l2 { font-size: 98px; line-height: 1.1; color: var(--gold); text-shadow: 0 6px 0 rgba(0, 0, 0, .3); }
+  .title b { display: inline-block; font-weight: 400; white-space: pre; opacity: 0; transform: translateY(34px) rotate(var(--r)) scale(.5); transition: transform .5s cubic-bezier(.3, 1.7, .4, 1), opacity .25s; transition-delay: var(--d); }
+  .title .go b { opacity: 1; transform: none; }
+
+  .note { left: 40px; top: 392px; width: 640px; bottom: 250px; transform: translateY(-90px) rotate(7deg); }
+  .note-in { position: absolute; inset: 0; transform: rotate(-1.5deg); background: var(--cream); border-radius: 3px; padding: 56px 42px 26px; color: var(--ink); font-family: Caveat, 'Noto Sans Myanmar', 'Myanmar Text', 'Myanmar Sangam MN', cursive; font-weight: 700; }
+  .note-in::after { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .22; mix-blend-mode: multiply; pointer-events: none; }
+  .tape { position: absolute; left: 248px; top: -18px; width: 144px; height: 40px; transform: rotate(-4deg); background: repeating-linear-gradient(135deg, rgba(230, 115, 111, .9) 0 10px, rgba(240, 150, 140, .9) 10px 20px); }
+  .flow { height: 100%; overflow: hidden; }
+  /* keep the bottom-right corner free: Phuu sits in front of it and the words wrap around her */
+  .flow::before { content: ''; float: right; width: 0; height: calc(100% - 196px); }
+  .keep { float: right; clear: right; width: 205px; height: 196px; shape-outside: polygon(50% 0, 100% 0, 100% 100%, 0 100%, 0 66%, 44% 40%); }
+  .msg { font-size: 54px; line-height: 1.15; white-space: pre-wrap; overflow-wrap: break-word; }
+  .msg.mm, .sign.mm { line-height: 1.7; }
+  .msg b, .sign { font-weight: 700; }
+  .msg b { opacity: 0; transition: opacity .5s; transition-delay: var(--d); }
+  .msg.go b { opacity: 1; }
+  .sign { margin-top: .55em; font-size: 46px; line-height: 1.1; white-space: pre-wrap; overflow-wrap: break-word; opacity: 0; transition: opacity .8s; }
+  .sign.go { opacity: 1; }
+
+  .phuu { left: 445px; bottom: -20px; width: 265px; z-index: 3; transform: translateY(560px); transition-duration: 1.2s; }
+  .body { position: relative; }
+  .phuu-in { position: relative; animation: rock 5s ease-in-out infinite; transform-origin: 50% 85%; }
+  @keyframes rock { 0%, 100% { transform: translateY(0) rotate(-1.2deg); } 50% { transform: translateY(-8px) rotate(1.2deg); } }
+  .arm { position: absolute; left: 0; top: 0; transform-origin: 28.43% 48.10%; animation: wave 1.5s ease-in-out infinite; }
+  @keyframes wave { 0%, 12%, 100% { transform: rotate(0deg); } 50%, 62% { transform: rotate(-9deg); } }
+
+  #again { position: fixed; left: 14px; bottom: 12px; z-index: 60; border: 0; background: none; padding: 6px; font: 700 22px Caveat, cursive; color: var(--cream); opacity: 0; pointer-events: none; cursor: pointer; transition: opacity .6s; text-decoration: underline; }
+  body.done #again { opacity: .75; pointer-events: auto; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .env, .moon img, .swing, .phuu-in, .arm, .tw, .hint { animation: none; }
+    .bit { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<div id="fall"></div>
+
+<main id="stage">
+  <section id="card" aria-live="polite">
+    <div class="it moon paper" data-at="300"><img src="art/moon.webp" alt=""></div>
+    <div class="it star paper" data-at="700"><div class="swing"><i class="string"></i><img src="art/star.webp" alt=""></div></div>
+
+    <h1 class="it title on"><span class="l1" data-at="1200"></span><span class="l2" data-at="1750"></span></h1>
+
+    <div class="it phuu paper" data-at="2500">
+      <div class="phuu-in">
+        <img class="arm" src="art/phuu-arm.webp" alt="">
+        <img class="body" src="art/phuu-static.webp" alt="Phuu, a paper puppet in a red hat and holiday sweater, sits on a small planet and waves">
+      </div>
+    </div>
+
+    <div class="it note paper" data-at="3300">
+      <div class="note-in">
+        <i class="tape"></i>
+        <div class="flow" id="flow">
+          <i class="keep"></i>
+          <div class="msg" id="msg"></div>
+          <div class="sign" id="sign"></div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <button id="env" type="button" aria-label="Open your card">
+    <div class="env paper">
+      <div class="env-back"></div>
+      <div class="env-letter"><i style="top:60px"></i><i style="top:96px"></i><i style="top:132px;right:150px"></i></div>
+      <div class="env-front"><i></i></div>
+      <div class="for"><span id="for"></span></div>
+      <div class="env-flap paper"><i></i></div>
+      <img class="seal" src="art/earth.webp" alt="">
+    </div>
+    <div class="hint">Tap to open</div>
+  </button>
+</main>
+
+<button id="again" type="button">Open again</button>
+
+<script>
+/* ---------- what the card says ----------
+   The name, message and sign-off travel in the link, after the # sign
+   (made with make.html). Nothing is sent to any server.               */
+const SAMPLE = {
+  to: '',
+  msg: 'Your message goes here.\n\nEach person gets their own link, with their own name and message.',
+  from: 'Phuu'
+};
+
+function readLink() {
+  const m = location.hash.match(/[#&]c=([\w-]+)/);
+  if (!m) return SAMPLE;
+  try {
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    return { to: String(data.to || ''), msg: String(data.msg || ''), from: String(data.from || '') };
+  } catch (e) { return SAMPLE; }
+}
+const card = readLink();
+const $ = s => document.querySelector(s);
+const isMM = t => /[\u1000-\u109F]/.test(t);
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/* scale the stage to the screen */
+function fit() {
+  const s = Math.min(innerWidth / 720, innerHeight / 1280);
+  const h = Math.max(1280, Math.min(1600, innerHeight / s));   // use the extra height of a phone screen
+  $('#stage').style.setProperty('--s', s);
+  $('#stage').style.setProperty('--h', Math.round(h) + 'px');
+}
+fit();
+
+/* sky stars and falling paper bits */
+const COLORS = ['#f3b93f', '#f3e7cf', '#e6736f', '#4aa5a8', '#f3e7cf', '#f3b93f'];
+for (let i = 0; i < 44; i++) {
+  const e = document.createElement('i'), z = rand(8, 22);
+  e.className = 'tw';
+  e.style.cssText = `left:${rand(0, 100)}%;top:${rand(0, 100)}%;width:${z}px;height:${z}px;background:${COLORS[i % COLORS.length]};animation-duration:${rand(2.4, 5)}s;animation-delay:${-rand(0, 5)}s`;
+  $('#sky').appendChild(e);
+}
+for (let i = 0; i < 34; i++) {
+  const e = document.createElement('i'), star = i % 5 === 0, z = star ? rand(12, 20) : rand(6, 14);
+  e.className = 'bit' + (star ? ' s' : '');
+  e.style.cssText = `left:${rand(-5, 100)}%;width:${z}px;height:${z}px;opacity:${rand(.5, .95)};--dx:${rand(-60, 90)}px;--rot:${rand(-360, 360)}deg;animation-duration:${rand(9, 19)}s;animation-delay:${-rand(0, 19)}s`;
+  $('#fall').appendChild(e);
+}
+
+/* text */
+function letters(el, text) {
+  el.textContent = '';
+  [...text].forEach((ch, i) => {
+    const b = document.createElement('b');
+    b.textContent = ch;
+    b.style.setProperty('--d', i * 45 + 'ms');
+    b.style.setProperty('--r', rand(-16, 16).toFixed(1) + 'deg');
+    el.appendChild(b);
+  });
+}
+function shrinkToWidth(el, max, start, min) {
+  let size = start;
+  const keep = el.style.display;
+  el.style.display = 'inline-block';      // measure the text itself, not the full-width line
+  el.style.fontSize = size + 'px';
+  while (el.offsetWidth > max && size > min) { size -= 2; el.style.fontSize = size + 'px'; }
+  el.style.display = keep;
+}
+const name = card.to.trim();
+letters($('.l1'), name ? 'Happy Holidays,' : 'Happy');
+letters($('.l2'), name ? name + '!' : 'Holidays!');
+$('#for').textContent = name ? 'For ' + name : 'For you';
+document.title = name ? 'A card for ' + name : 'A card for you';
+
+const msg = $('#msg'), sign = $('#sign');
+const parts = card.msg.split(/(\s+)/);
+const step = Math.min(90, 4200 / Math.max(1, parts.length / 2));
+let n = 0;
+parts.forEach(p => {
+  if (!p) return;
+  if (/^\s+$/.test(p)) { msg.appendChild(document.createTextNode(p)); return; }
+  const b = document.createElement('b');
+  b.textContent = p;
+  b.style.setProperty('--d', Math.round(n++ * step) + 'ms');
+  msg.appendChild(b);
+});
+const msgTime = n * step;
+sign.textContent = card.from.replace(/ (?=[^\w\s]+$)/u, '\u00a0');   // keep a closing heart with the last word
+if (isMM(card.msg)) msg.classList.add('mm');
+if (isMM(card.from)) sign.classList.add('mm');
+
+function fitText() {
+  shrinkToWidth($('.l2'), 660, 98, 44);
+  shrinkToWidth($('#for'), 500, 50, 26);
+  // message and sign-off share the note: shrink both together until they fit
+  const flow = $('#flow');
+  let size = isMM(card.msg) ? 38 : 54;
+  const apply = () => { msg.style.fontSize = size + 'px'; sign.style.fontSize = size + 'px'; };
+  apply();
+  while (flow.scrollHeight > flow.clientHeight + 1 && size > 20) { size -= 1; apply(); }
+}
+fitText();
+addEventListener('resize', () => { fit(); fitText(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitText);
+
+/* opening */
+let timers = [];
+const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+function open() {
+  if (document.body.classList.contains('opening')) return;
+  const B = document.body.classList;
+  B.add('opening');
+  later(650, () => B.add('out'));
+  later(1550, () => B.add('zoom', 'open'));
+  const T = 1900;
+  document.querySelectorAll('#card [data-at]').forEach(el => {
+    later(T + +el.dataset.at, () => el.classList.add(el.classList.contains('it') ? 'on' : 'go'));
+  });
+  const tMsg = T + 4100;
+  later(tMsg, () => msg.classList.add('go'));
+  later(tMsg + msgTime + 400, () => sign.classList.add('go'));
+  later(tMsg + msgTime + 1600, () => B.add('done'));
+}
+function reset() {
+  timers.forEach(clearTimeout); timers = [];
+  document.body.classList.remove('opening', 'out', 'zoom', 'open', 'done');
+  document.querySelectorAll('#card .on, #card .go').forEach(el => { if (!el.classList.contains('title')) el.classList.remove('on', 'go'); });
+}
+$('#env').addEventListener('click', open);
+$('#again').addEventListener('click', () => { reset(); setTimeout(open, 700); });
+</script>
+</body>
+</html>

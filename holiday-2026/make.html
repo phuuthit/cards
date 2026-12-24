@@ -8,15 +8,20 @@
 <style>
   body { margin: 0 auto; max-width: 640px; padding: 28px 20px 60px; font: 17px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #2b2622; background: #faf6ec; }
   h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 22px; margin: 44px 0 4px; padding-top: 26px; border-top: 1px solid #d8cdb8; }
   p { margin: 6px 0 18px; }
   label { display: block; font-weight: 700; margin: 18px 0 6px; }
   input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; border: 1px solid #b9ad97; border-radius: 4px; background: #fff; color: inherit; }
   textarea { min-height: 150px; resize: vertical; }
   #link { font-size: 14px; min-height: 90px; word-break: break-all; }
   button, a.btn { font: inherit; font-weight: 700; padding: 10px 18px; border: 1px solid #1b2748; border-radius: 4px; background: #1b2748; color: #fff; cursor: pointer; text-decoration: none; display: inline-block; margin: 12px 10px 0 0; }
-  a.btn { background: #fff; color: #1b2748; }
+  a.btn, button.plain { background: #fff; color: #1b2748; }
   .small { font-size: 14px; color: #6d6253; }
-  #copied { font-weight: 700; color: #2f7d4f; margin-left: 4px; }
+  .ok { font-weight: 700; color: #2f7d4f; margin-left: 4px; }
+  #email { background: #fff; border: 1px solid #b9ad97; border-radius: 4px; padding: 22px 20px; }
+  #local { display: none; background: #fff3cd; border: 1px solid #d9b44a; border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+  ol { padding-left: 22px; margin: 10px 0 0; }
+  li { margin: 4px 0; }
 </style>
 </head>
 <body>
@@ -37,12 +42,46 @@
 <textarea id="link" readonly></textarea>
 <button id="copy" type="button">Copy link</button>
 <a id="open" class="btn" target="_blank" rel="noopener">Open the card</a>
-<span id="copied" role="status"></span>
+<span id="copied" class="ok" role="status"></span>
 
 <p class="small" style="margin-top:26px">The name and message are stored inside the link itself. They are not saved anywhere else.</p>
 
+<h2>Email for this person</h2>
+<p>This is a short email with the envelope picture. The picture and the button both open this person's card.</p>
+
+<div id="local">You are on the copy of this page that runs on your Mac. The picture in the email only works when you copy the email from the online page.</div>
+
+<label for="subj">Subject</label>
+<input id="subj" autocomplete="off" value="A little card for you">
+<button id="copysubj" class="plain" type="button">Copy subject</button>
+<span id="copiedsubj" class="ok" role="status"></span>
+
+<label for="etop">Email text, above the picture</label>
+<textarea id="etop" style="min-height:120px">Dear {name},
+
+I made a small holiday card for you. Tap the envelope to open it.</textarea>
+<div class="small">{name} is replaced by the name you typed at the top.</div>
+
+<label for="eend">Email ending, below the button</label>
+<textarea id="eend" style="min-height:70px">Phuu</textarea>
+
+<label>How the email will look</label>
+<div id="email"></div>
+<button id="copyemail" type="button">Copy email</button>
+<span id="copiedemail" class="ok" role="status"></span>
+
+<ol>
+  <li>Click <b>Copy email</b>.</li>
+  <li>Start a new email in Gmail or your mail app.</li>
+  <li>Click in the message area and paste.</li>
+  <li>Add the subject and the person's email address.</li>
+  <li>Send it to yourself first to check how it looks.</li>
+</ol>
+
 <script>
 const $ = id => document.getElementById(id);
+let cardLink = '';
+
 function build() {
   const data = { to: $('to').value.trim(), msg: $('msg').value.trim(), from: $('from').value.trim() };
   const bytes = new TextEncoder().encode(JSON.stringify(data));
@@ -50,16 +89,93 @@ function build() {
   const code = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const url = new URL('./', location.href);
   url.hash = 'c=' + code;
-  $('link').value = url.href;
-  $('open').href = url.href;
+  cardLink = url.href;
+  $('link').value = cardLink;
+  $('open').href = cardLink;
   $('copied').textContent = '';
+  buildEmail();
 }
-['to', 'msg', 'from'].forEach(id => $(id).addEventListener('input', build));
-$('copy').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText($('link').value); }
-  catch (e) { $('link').select(); document.execCommand('copy'); }
-  $('copied').textContent = 'Copied';
+
+/* ---------- the email ----------
+   Built with plain tags and inline styles only, because that is all email apps keep. */
+const FONT = "font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#2b2622;";
+function el(tag, style, text) {
+  const e = document.createElement(tag);
+  if (style) e.setAttribute('style', style);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function paragraphs(parent, text) {
+  text.trim().split(/\n\s*\n/).forEach(block => {
+    if (!block.trim()) return;
+    const p = el('p', FONT + 'margin:0 0 14px;');
+    block.split('\n').forEach((line, i) => { if (i) p.appendChild(el('br')); p.appendChild(document.createTextNode(line)); });
+    parent.appendChild(p);
+  });
+}
+function emailText() {
+  const name = $('to').value.trim();
+  return { top: $('etop').value.replace(/\{name\}/g, name || 'friend'), end: $('eend').value };
+}
+function buildEmail() {
+  const box = $('email'), t = emailText();
+  const img = new URL('email/envelope.jpg', location.href).href;
+  box.textContent = '';
+  const wrap = el('div', FONT + 'max-width:520px;');
+  paragraphs(wrap, t.top);
+
+  const pic = el('p', 'margin:0 0 18px;');
+  const a = el('a'); a.href = cardLink;
+  const im = el('img', 'display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:8px;');
+  im.src = img; im.width = 520; im.alt = 'A paper envelope with a card inside. Tap to open it.';
+  a.appendChild(im); pic.appendChild(a); wrap.appendChild(pic);
+
+  const table = el('table', 'margin:0 auto 14px;');
+  table.setAttribute('role', 'presentation'); table.setAttribute('cellpadding', '0'); table.setAttribute('cellspacing', '0');
+  table.setAttribute('border', '0'); table.setAttribute('align', 'center');
+  const td = el('td', 'background:#1b2748;border-radius:6px;'); td.setAttribute('bgcolor', '#1b2748');
+  const btn = el('a', 'display:inline-block;padding:12px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;', 'Open your card');
+  btn.href = cardLink;
+  td.appendChild(btn);
+  const tr = el('tr'); tr.appendChild(td);
+  const tb = el('tbody'); tb.appendChild(tr); table.appendChild(tb); wrap.appendChild(table);
+
+  const back = el('p', 'font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#6d6253;text-align:center;margin:0 0 22px;');
+  back.appendChild(document.createTextNode('If the picture does not show, '));
+  const a2 = el('a', 'color:#1b2748;', 'open your card here'); a2.href = cardLink;
+  back.appendChild(a2); back.appendChild(document.createTextNode('.'));
+  wrap.appendChild(back);
+
+  paragraphs(wrap, t.end);
+  box.appendChild(wrap);
+  $('copiedemail').textContent = '';
+}
+
+async function copyText(text, field) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { field.select(); document.execCommand('copy'); }
+}
+$('copy').addEventListener('click', async () => { await copyText($('link').value, $('link')); $('copied').textContent = 'Copied'; });
+$('copysubj').addEventListener('click', async () => { await copyText($('subj').value, $('subj')); $('copiedsubj').textContent = 'Copied'; });
+$('copyemail').addEventListener('click', async () => {
+  const box = $('email'), t = emailText();
+  const plain = t.top.trim() + '\n\nOpen your card: ' + cardLink + '\n\n' + t.end.trim();
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([box.innerHTML], { type: 'text/html' }),
+      'text/plain': new Blob([plain], { type: 'text/plain' })
+    })]);
+  } catch (e) {
+    const r = document.createRange(); r.selectNodeContents(box);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.execCommand('copy'); s.removeAllRanges();
+  }
+  $('copiedemail').textContent = 'Copied. Now paste it into a new email.';
 });
+
+['to', 'msg', 'from'].forEach(id => $(id).addEventListener('input', build));
+['etop', 'eend'].forEach(id => $(id).addEventListener('input', buildEmail));
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || location.protocol === 'file:') $('local').style.display = 'block';
 build();
 </script>
 </body>

@@ -158,13 +158,21 @@
   body.ny #city { opacity: 1; transform: none; filter: brightness(.5) saturate(.7); transition: opacity 1.4s, filter 1.6s; }
   body.ny.open #city { filter: none; }
   .city-s { position: absolute; left: 0; bottom: 0; transform: scale(var(--s, .5)); transform-origin: 0 100%; }
-  .track { display: flex; align-items: flex-end; margin-bottom: 120px; margin-left: calc((100vw / var(--s, .5) - var(--tw, 735px)) / 2); }
-  .track img { flex: none; width: auto; height: 303px; margin-left: -1px; }
+  #river { position: absolute; left: 0; bottom: 0; }
   .pier { position: absolute; left: 0; bottom: 0; width: calc(100vw / var(--s, .5) + 4px); height: 160px; background: 0 100% / 240px 160px repeat-x; filter: drop-shadow(0 -2px 4px rgba(0, 0, 0, .3)); }
 
   #again, #save { position: fixed; left: 14px; bottom: 12px; z-index: 60; border: 0; background: none; padding: 6px; font: 700 22px Caveat, cursive; color: var(--cream); opacity: 0; pointer-events: none; cursor: pointer; transition: opacity .6s; text-decoration: underline; text-shadow: 0 1px 5px rgba(0, 0, 0, .85); }
   #save { left: auto; right: 14px; }
   body.done #again, body.done #save { opacity: .8; pointer-events: auto; }
+
+  /* New Year cards on a narrow screen: swipe, or use the arrows, to look along the river */
+  body.ny, body.ny * { touch-action: pan-y pinch-zoom; }
+  .look { position: fixed; bottom: calc(215px * var(--s, .5)); width: 46px; height: 64px; z-index: 55; border: 0; padding: 0; background: none; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .5s; -webkit-user-select: none; user-select: none; }
+  .look::before { content: ''; position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -9px; border: solid var(--cream); border-width: 4px 4px 0 0; border-radius: 2px; transform: rotate(45deg); filter: drop-shadow(0 0 3px rgba(0, 0, 0, .9)); }
+  .look.l { left: 0; } .look.r { right: 0; }
+  .look.l::before { transform: rotate(-135deg); }
+  body.ny.done .note-in { pointer-events: auto; }
+  body.done .look.can { opacity: .9; pointer-events: auto; }
 
   /* the card as a picture, shown so the person can save it */
   #shot { position: fixed; inset: 0; z-index: 80; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 18px; background: rgba(12, 18, 40, .94); font: 16px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--cream); text-align: center; }
@@ -184,7 +192,7 @@
 <body>
 <div id="sky"></div>
 <canvas id="fwc"></canvas>
-<div id="city"><div class="city-s"><div class="track" id="track"></div><div class="pier" id="pier"></div></div></div>
+<div id="city"><canvas id="river"></canvas><div class="city-s"><div class="pier" id="pier"></div></div></div>
 <div id="fall"></div>
 
 <main id="stage">
@@ -222,6 +230,8 @@
   </button>
 </main>
 
+<button class="look l" type="button" aria-label="Look left along the river"></button>
+<button class="look r" type="button" aria-label="Look right along the river"></button>
 <button id="again" type="button">Open again</button>
 <button id="save" type="button">Save as picture</button>
 
@@ -410,9 +420,190 @@ const FW = (() => {
     rockets = []; bursts = []; recent = [];
     frame();
   }
+  function at(x, y) {                 // a firework where the person taps the sky
+    if (!on || mode !== 'show') return;
+    const s = Math.min(innerWidth / 720, innerHeight / 1280);
+    rockets.push({ x0: x + rand(-40, 40) * s, y0: innerHeight - 330 * s, x1: x, y1: y, t: now(), dur: .55, R: rand(95, 135) * s, w: 5 * s, kind: KINDS[Math.floor(Math.random() * KINDS.length)] });
+  }
   function stop() { on = false; cancelAnimationFrame(raf); rockets = []; bursts = []; if (ctx) ctx.clearRect(0, 0, innerWidth, innerHeight); }
   addEventListener('resize', () => { if (on) size(); });
-  return { make, draw, start, stop };
+  return { make, draw, start, stop, at };
+})();
+
+/* ---------- the living riverside (New Year cards only) ----------
+   Three pictures side by side: old town, Wat Arun in the middle, modern city. A phone shows the middle one,
+   very wide screens start again at the far ends. Everything that moves is drawn on top: the river and its boats,
+   the Ferris wheel, the sky train, a tuk-tuk, windows switching on and off, and small lights.
+   paint() draws the scene at any moment, so the screen and the saved picture use the same code.
+   Positions are in picture pixels; the parts are cut by tools/cut_riverside.py. */
+const CITY = (() => {
+  const P = 1663, H = 686, K = 303 / H, TAU = Math.PI * 2;      // one picture is P wide; K: picture pixels to card units
+  const KIND = ['mid', 'right', 'left'], pics = {};
+  const WINDOWS = {"mid":[[1420,169,14,10],[1410,188,24,10],[1392,231,17,11],[1374,260,13,10],[1393,260,16,10],[1368,281,19,10],[1423,318,12,10],[1214,322,18,11],[1233,322,18,11],[1539,329,15,11],[1557,329,24,11],[1387,341,19,11],[1432,344,10,11],[1214,345,16,11],[1233,345,19,11],[1557,349,24,10],[1416,364,10,13],[1538,368,15,10],[1557,368,24,10],[1214,370,16,11],[1368,378,16,11],[1128,384,30,10],[1416,384,10,12],[1539,387,15,10],[1557,387,24,10],[1233,393,19,12],[1214,394,15,11],[1096,404,11,10],[1113,404,12,10],[1387,404,18,10],[1416,404,10,12],[1432,404,10,12],[1214,417,16,11],[1233,417,18,11]],"right":[[901,167,12,8],[917,181,13,9],[896,189,20,10],[895,207,21,10],[870,220,25,10],[860,237,18,8],[915,237,8,8],[893,251,17,8],[883,265,25,9],[867,279,29,9],[895,280,10,8],[586,291,15,7],[600,291,18,8],[1103,305,37,8],[585,308,33,9],[861,308,22,9],[561,312,10,10],[854,320,15,7],[585,327,15,9],[1103,327,25,8],[1127,327,12,8],[603,328,15,8],[561,342,10,9],[752,343,15,7],[772,343,20,8],[1117,345,11,8],[1127,345,13,8],[916,349,14,10],[1086,351,8,15],[585,356,33,8],[1003,361,34,8],[1117,362,11,7],[1127,362,12,7],[561,365,10,9],[494,366,35,7],[1086,367,8,12],[585,372,33,8],[752,373,20,8],[772,373,20,8],[1009,378,26,7],[1117,378,11,8],[1128,378,11,8],[498,381,15,7],[512,381,16,7],[711,381,9,7],[881,382,19,9],[1086,385,8,11],[561,386,10,9],[585,387,33,8],[752,388,23,8],[779,389,13,7],[1009,394,14,7],[1022,394,13,8],[498,395,15,8],[512,395,16,8],[1117,395,11,8],[1128,395,11,8],[916,396,14,9],[711,397,9,8],[867,400,16,9],[882,400,13,9],[1086,400,8,11],[430,401,10,10],[585,401,33,7],[561,403,10,8],[752,404,16,8],[772,404,10,8],[68,407,15,8],[82,407,14,8],[965,408,9,8],[498,411,14,7],[1009,411,26,7],[585,412,33,8],[1086,413,8,11],[430,416,10,7],[68,422,28,8]]};
+  const TIPS = { mid: [[331, 22]], left: [[371, 72], [1332, 134]], right: [[1284, 178]] };           // gold spires that glint
+  const BEACONS = { mid: [[1427, 158]], left: [], right: [[905, 130], [597, 268], [1117, 292]] };     // red lights on tall towers
+  const GLOW = { mid: [[331, '#f3b93f'], [840, '#f3b93f'], [1410, '#f3e7cf']], left: [[371, '#f3b93f'], [915, '#e6736f'], [1332, '#f3b93f']], right: [[265, '#e6736f'], [597, '#f3e7cf'], [905, '#f3b93f'], [1284, '#f3b93f']] };
+  const mod = (a, n) => ((a % n) + n) % n, hash = n => mod(Math.sin(n * 127.1 + 11.7) * 43758.5453, 1);
+  const names = { left: 'city-left', mid: 'city-mid', right: 'city-right', front: 'city-front', long: 'boat-long', ferry: 'boat-ferry', train: 'train', tuk: 'tuktuk', wheel: 'wheel', cabin: 'cabin' };
+  let ready = null;
+  const load = () => ready = ready || Promise.all(Object.entries(names).map(([k, f]) => new Promise((ok, no) => {
+    const im = new Image(); im.onload = () => { pics[k] = im; ok(); }; im.onerror = no; im.src = `art/${f}.webp`; })));
+
+  const dot = (c, x, y, r, col, a) => {                          // a small lamp with a soft halo
+    if (a <= .02) return;
+    c.fillStyle = col; c.globalAlpha = a * .28; c.beginPath(); c.arc(x, y, r * 2.6, 0, TAU); c.fill();
+    c.globalAlpha = a; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalAlpha = 1;
+  };
+  const lens = (c, x, y, w, h) => { c.beginPath(); c.moveTo(x - w / 2, y); c.quadraticCurveTo(x, y - h, x + w / 2, y); c.quadraticCurveTo(x, y + h, x - w / 2, y); c.fill(); };
+
+  function lights(c, t, kind) {
+    (WINDOWS[kind] || []).forEach(([x, y, w, h], i) => {         // about half of the windows switch off and on, each in its own time
+      const q = hash(i + (kind === 'mid' ? 0 : 200)); if (q > .55) return;
+      const per = 5 + 9 * hash(i + 57), u = mod(t / per + hash(i + 91), 1) * per, off = per * .4;
+      const a = Math.min(1, u / .12, Math.max(0, (off - u) / .12));
+      if (a > 0) { c.globalAlpha = a * .94; c.fillStyle = '#1c5a55'; c.fillRect(x, y, w, h); }
+      else if (u - off < .7) { c.globalAlpha = .55 * (1 - (u - off) / .7); c.fillStyle = '#fff3c4'; c.fillRect(x - 2, y - 2, w + 4, h + 4); }
+      c.globalAlpha = 1;
+    });
+    BEACONS[kind].forEach(([x, y], i) => dot(c, x, y - 4, 5, '#ff6a5c', Math.max(0, Math.sin(t * 2.4 + i * 2)) ** 2));
+    TIPS[kind].forEach(([x, y], i) => {
+      const g = Math.max(0, Math.sin(t * 1.1 + i * 2.3 + x)) ** 6; if (g < .03) return;
+      c.globalAlpha = g; c.fillStyle = '#fff3c4'; c.beginPath();
+      for (let k = 0; k < 8; k++) { const a = TAU / 8 * k, d = (k % 2 ? 5 : 26) * (.5 + .5 * g); c.lineTo(x + Math.cos(a) * d, y + 6 + Math.sin(a) * d); }
+      c.closePath(); c.fill(); c.globalAlpha = 1;
+    });
+    if (kind === 'right') for (let i = 0; i < 24; i++) {         // lights along the cables of the bridge
+      const side = i % 2, u = (Math.floor(i / 2) + 1) / 12.5;
+      dot(c, (side ? 1296 : 1271) + (side ? 256 : -225) * u, (side ? 250 : 266) + (side ? 178 : 221) * u, 3.4, i % 4 < 2 ? '#ffe08a' : '#fff3dc', .35 + .65 * Math.max(0, Math.sin(t * 2.2 - u * 9)));
+    }
+  }
+
+  function train(c, t) {                                         // out from behind the tree, along the rail, behind the leaves; then back
+    const im = pics.train, go = 15, wait = 6, u = mod(t + 13, 2 * (go + wait)), back = u >= go + wait, q = (back ? u - go - wait : u) / go;
+    if (q >= 1) return;
+    const x = 905 - (905 + 330) * (back ? 1 - q : q);
+    c.save(); c.beginPath(); c.rect(60, 415, 845, 66); c.clip(); c.drawImage(im, x, 425); c.restore();
+  }
+
+  function wheel(c, t) {
+    const X = 265, Y = 376, a = t * .2;
+    c.save(); c.translate(X, Y); c.rotate(a); c.drawImage(pics.wheel, -142, -142, 284, 284);
+    for (let i = 0; i < 40; i++) { const b = TAU / 40 * i, on = Math.sin(t * 3 + i * TAU / 4) > 0; dot(c, Math.sin(b) * 131, -Math.cos(b) * 131, 3, i % 2 ? '#ffe08a' : '#fff3dc', on ? 1 : .25); }
+    c.restore();
+    for (let i = 0; i < 20; i++) {                               // the cabins always hang upright
+      const b = a + TAU / 20 * i;
+      c.save(); c.translate(X + Math.sin(b) * 127, Y - Math.cos(b) * 127); c.rotate(.07 * Math.sin(t * 1.7 + i)); c.drawImage(pics.cabin, -15.5, -1, 31, 29); c.restore();
+    }
+    const leg = (x0, x1) => { c.beginPath(); c.moveTo(x0, Y + 8); c.lineTo(x1, Y + 134); c.stroke(); };
+    c.lineCap = 'butt';
+    [['#3a2f22', 15], ['#eadcba', 11.5]].forEach(([col, w]) => { c.strokeStyle = col; c.lineWidth = w; leg(X - 3, X - 50); leg(X + 3, X + 52); });
+    [['#3a2f22', 19.5], ['#f1e4c4', 17.5], ['#b9584a', 11], ['#e2705f', 9.5]].forEach(([col, r]) => { c.fillStyle = col; c.beginPath(); c.arc(X, Y, r, 0, TAU); c.fill(); });
+  }
+
+  // one row of cut-paper waves, sliding sideways
+  function waves(c, t, xa, xb, y, amp, speed, col, edge, n) {
+    const sh = t * speed, f = x => y + amp * Math.sin((x - sh) / 47 + n * 2) + amp * .45 * Math.sin((x - sh * 1.35) / 21 + n) + 2 * Math.sin(t * .9 + n * 1.7);
+    c.beginPath(); for (let x = xa - 12; x <= xb + 12; x += 12) c.lineTo(x, f(x));
+    c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = 9; c.stroke();
+    c.strokeStyle = edge; c.lineWidth = 3; c.stroke();
+    c.lineTo(xb + 12, H + 40); c.lineTo(xa - 12, H + 40); c.closePath(); c.fillStyle = col; c.fill();
+    const gap = 250; c.fillStyle = edge;
+    for (let i = Math.floor((xa - sh) / gap) - 1; i * gap + sh < xb + gap; i++) {     // loose slips of paper carried by the river
+      const h = hash(i * 3 + n * 17), x = i * gap + sh + h * 120; c.globalAlpha = .55; lens(c, x, f(x) + 15 + h * 6, 60 + h * 60, 4.5);
+    }
+    c.globalAlpha = 1;
+  }
+  function boats(c, t, xa, xb, o) {
+    for (let i = Math.floor((xa - o.x - o.v * t) / o.gap) - 1; ; i++) {
+      const x = o.x + i * o.gap + o.v * t; if (x > xb + 700) break; if (x < xa - 700) continue;
+      const im = pics[o.pics[mod(i, o.pics.length)]], w = im.width * o.z, h = im.height * o.z, dir = Math.sign(o.v), bob = Math.sin(t * 1.5 + i * 2) * 2.4;
+      c.fillStyle = '#d8efe4';                                   // foam behind the boat
+      for (let k = 0; k < 4; k++) { const u = mod(t * .55 + k / 4, 1); c.globalAlpha = .55 * (1 - u); lens(c, x - dir * (w * .4 + u * 130), o.y - 5 + (k % 2) * 6, 34 + u * 46, 4); }
+      c.globalAlpha = 1;
+      c.save(); c.translate(x, o.y + bob); c.rotate(.011 * Math.sin(t * 1.2 + i)); c.scale(dir, 1); c.drawImage(im, -w / 2, -h, w, h); c.restore();
+    }
+  }
+
+  function paint(c, t, xa, xb) {
+    if (!pics.cabin || !pics.left || !pics.mid || !pics.right || !pics.wheel) return;
+    for (let n = Math.floor(xa / P); n * P < xb; n++) {
+      const kind = KIND[mod(n, 3)];
+      c.save(); c.translate(n * P, 0);
+      c.drawImage(pics[kind], 0, 0);
+      lights(c, t, kind);
+      if (kind === 'right') {
+        const front = (x, y, w, h) => c.drawImage(pics.front, x, y, w, h, x, y, w, h);
+        train(c, t); front(0, 380, 201, 112); front(840, 420, 128, 72);
+        wheel(c, t); front(201, 470, 219, 86); front(100, 492, 101, 64);
+      }
+      c.restore();
+    }
+    for (let i = Math.floor((xa - 1500 + 95 * t) / 3300) - 1; ; i++) {     // a tuk-tuk on the river road
+      const x = 1500 + i * 3300 - 95 * t; if (x > xb) break;
+      if (x > xa - 160) c.drawImage(pics.tuk, x, 431 + Math.abs(Math.sin(t * 9)) * -1.4);
+    }
+    c.fillStyle = '#123f3c'; c.fillRect(xa, 552, xb - xa, H - 510);
+    waves(c, t, xa, xb, 567, 3, 16, '#174c48', '#2a6d66', 1);
+    for (let n = Math.floor(xa / P); n * P < xb; n++) GLOW[KIND[mod(n, 3)]].forEach(([x, col], g) => {     // lights of the city on the water
+      for (let i = 0; i < 6; i++) { c.globalAlpha = .5 + .35 * Math.sin(t * 2.1 + i * 1.7 + g); c.fillStyle = col; lens(c, n * P + x + 9 * Math.sin(t * .8 + i * 2.2), 574 + i * 9, (92 - i * 9) * (.75 + .25 * Math.sin(t * 1.6 + i * 2.6 + x)), 3.6); }
+      c.globalAlpha = 1;
+    });
+    waves(c, t, xa, xb, 594, 4, 24, 'rgba(27,88,82,.82)', '#37837a', 2);
+    boats(c, t, xa, xb, { x: 1290, y: 630, v: -36, gap: 1500, z: .74, pics: ['ferry', 'long'] });
+    waves(c, t, xa, xb, 624, 5, 34, '#1f655e', '#469589', 3);
+    boats(c, t, xa, xb, { x: 170, y: 669, v: 60, gap: 1750, z: 1, pics: ['long'] });
+    waves(c, t, xa, xb, 656, 5.5, 46, '#24736b', '#55a598', 4);
+  }
+
+  /* on the screen: a canvas along the bottom, still until the card opens */
+  let cv, ctx, raf = 0, on = false, T = 0, last = 0;
+  let pan = 0, vel = 0, goal = null, held = false;               // looking along the river, in picture pixels from the middle
+  const zoom = () => Math.min(innerWidth / 720, innerHeight / 1280) * K;
+  const most = () => Math.max(0, P * 1.5 - innerWidth / 2 / zoom());      // how far there is to look; 0 when a wide screen shows it all
+  const clamp = v => { const m = most(); return Math.max(-m, Math.min(m, v)); };
+  function arrows() {
+    const m = most();
+    $('.look.l').classList.toggle('can', m > 40 && pan > -m + 40);
+    $('.look.r').classList.toggle('can', m > 40 && pan < m - 40);
+  }
+  function glide(dt) {
+    if (held) return;
+    if (goal !== null) {                                         // ease to where an arrow points
+      vel += ((goal - pan) * 16 - vel * 8) * dt; pan += vel * dt;
+      if (Math.abs(goal - pan) < 1 && Math.abs(vel) < 4) { pan = goal; vel = 0; goal = null; }
+    } else if (vel) {                                            // run on a little after a swipe
+      pan = clamp(pan + vel * dt); vel *= Math.exp(-3.2 * dt);
+      if (Math.abs(vel) < 6 || Math.abs(pan) >= most()) vel = 0;
+    }
+  }
+  function drag(dx, speed) { held = true; goal = null; vel = -speed / zoom(); pan = clamp(pan - dx / zoom()); if (!on) draw(); }
+  function drop(still) { held = false; if (still || !on) vel = 0; }
+  function go(to) { goal = clamp(to); if (!on) { pan = goal; goal = null; draw(); } }
+  const step = dir => go((Math.round((goal === null ? pan : goal) / P) + dir) * P);
+  function hint() {                                              // one small nudge, to show that the river goes on
+    if (!on || most() < 40 || pan || goal !== null) return;
+    go(260); setTimeout(() => { if (goal === 260 || Math.abs(pan - 260) < 40 && !held) go(0); }, 1100);
+  }
+  const LOW = 108, TALL = 340;                                   // card units: bottom edge and height of the canvas
+  function draw() {
+    const s = Math.min(innerWidth / 720, innerHeight / 1280), d = Math.min(2, devicePixelRatio || 1), z = s * K, half = innerWidth / 2 / z, mid = 832 + pan;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(d * z, 0, 0, d * z, d * (innerWidth / 2 - mid * z), d * (TALL + LOW - 120 - 303) * s);
+    paint(ctx, T, mid - half, mid + half);
+    arrows();
+  }
+  function size() {
+    const s = Math.min(innerWidth / 720, innerHeight / 1280), d = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.ceil(innerWidth * d); cv.height = Math.ceil(TALL * s * d);
+    pan = clamp(pan); goal = null;
+    cv.style.cssText = `width:${innerWidth}px;height:${TALL * s}px;bottom:${LOW * s}px`;
+    draw();
+  }
+  function frame(now) { raf = requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); T += dt; last = now; glide(Math.min(dt, .04)); draw(); }
+  function init() { cv = $('#river'); ctx = cv.getContext('2d'); size(); load().then(draw); addEventListener('resize', size); }
+  function start() { if (on || matchMedia('(prefers-reduced-motion: reduce)').matches) return; on = true; last = performance.now(); raf = requestAnimationFrame(frame); }
+  function stop() { on = false; cancelAnimationFrame(raf); T = 0; pan = vel = 0; goal = null; held = false; if (cv) draw(); }
+  return { init, start, stop, paint, load, drag, drop, step, hint, P, K };
 })();
 
 /* ---------- the wooden pier (New Year cards only) ----------
@@ -459,7 +650,6 @@ function pierTile(k = 2) {
 }
 
 /* who is on the card, and the riverside behind them */
-const RIVER = { files: ['art/river-left.webp', 'art/riverside.webp', 'art/river-right.webp'], ratio: 1664 / 686 };
 const YEAR = { text: '2027', colors: ['#f3b93f', '#e6736f', '#8fd3c8', '#f3e7cf'], tilts: [-7, 5, -4, 8] };
 const who = $('#who');
 const pic = (cls, src, alt) => { const im = new Image(); im.className = cls; im.src = src; im.alt = alt || ''; who.appendChild(im); };
@@ -473,11 +663,7 @@ if (NY) {
   pic('arm a1', 'art/duo-arm-phuu.webp');
   pic('arm a2', 'art/duo-arm-koko.webp');
   pic('body', 'art/duo-static.webp', 'Phuu and KoKo, two paper puppets in party hats, sit side by side on a wooden bench and wave');
-  // the riverside is three pictures side by side: old town, Wat Arun in the middle, modern city.
-  // A phone shows the middle one. Very wide screens start again at the far ends.
-  const tile = Math.round(303 * RIVER.ratio), row = [2, 0, 1, 2, 0];
-  row.forEach(i => { const im = new Image(); im.src = RIVER.files[i]; im.alt = ''; im.style.width = tile + 'px'; $('#track').appendChild(im); });
-  $('#track').style.setProperty('--tw', row.length * (tile - 1) + 'px');
+  CITY.init();
   $('#pier').style.backgroundImage = `url(${pierTile().toDataURL()})`;
 } else {
   who.parentNode.classList.add('phuu');
@@ -563,7 +749,7 @@ function open() {
   B.add('opening');
   later(650, () => B.add('out'));
   later(1550, () => B.add('zoom', 'open'));
-  if (NY) { later(420, pop); later(1900, () => FW.start('show')); }
+  if (NY) { later(420, pop); later(1550, CITY.start); later(1900, () => FW.start('show')); }
   const T = 1900;
   document.querySelectorAll('#card [data-at]').forEach(el => {
     later(T + +el.dataset.at, () => el.classList.add(el.classList.contains('it') ? 'on' : 'go'));
@@ -571,17 +757,44 @@ function open() {
   const tMsg = T + 4100;
   later(tMsg, () => msg.classList.add('go'));
   later(tMsg + msgTime + 400, () => sign.classList.add('go'));
-  later(tMsg + msgTime + 1600, () => B.add('done'));
+  later(tMsg + msgTime + 1600, () => { B.add('done'); if (NY) later(500, CITY.hint); });
 }
 function reset() {
   timers.forEach(clearTimeout); timers = [];
   FW.stop();
-  if (NY) FW.start('idle');
+  if (NY) { CITY.stop(); FW.start('idle'); }
   document.body.classList.remove('opening', 'out', 'zoom', 'open', 'done');
   document.querySelectorAll('#card .on, #card .go').forEach(el => { if (!el.classList.contains('title')) el.classList.remove('on', 'go'); });
 }
 $('#env').addEventListener('click', open);
 $('#again').addEventListener('click', () => { reset(); setTimeout(open, 700); });
+
+/* New Year cards: swipe sideways to look along the river, tap the sky for a firework */
+if (NY) {
+  let id = null, x0 = 0, y0 = 0, x = 0, at = 0, speed = 0, moving = false;
+  addEventListener('pointerdown', e => {
+    if (id !== null || !e.isPrimary || !document.body.classList.contains('open') || e.target.closest('button:not(.look), #shot')) return;      // a swipe may start on an arrow
+    if (e.pointerType === 'mouse' && e.target.closest('.note')) return;      // a mouse on the note selects the words
+    id = e.pointerId; x0 = x = e.clientX; y0 = e.clientY; at = e.timeStamp; speed = 0; moving = false;
+  });
+  addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return;
+    if (!moving) { if (Math.abs(e.clientX - x0) < 8) return; moving = true; x = e.clientX; at = e.timeStamp; return; }
+    const dx = e.clientX - x, dt = Math.max(1, e.timeStamp - at) / 1000;
+    speed = speed * .6 + dx / dt * .4; x = e.clientX; at = e.timeStamp;
+    CITY.drag(dx, speed);
+  });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    if (moving) CITY.drop(e.timeStamp - at > 90);
+    else if (e.type === 'pointerup' && Math.abs(e.clientY - y0) < 12 && e.clientY < innerHeight - 340 * Math.min(innerWidth / 720, innerHeight / 1280)) FW.at(e.clientX, e.clientY);
+  };
+  addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  addEventListener('mousedown', e => { if (id !== null) e.preventDefault(); });      // no text or picture gets dragged along
+  $('.look.l').addEventListener('click', () => { if (!moving) CITY.step(-1); });
+  $('.look.r').addEventListener('click', () => { if (!moving) CITY.step(1); });
+}
 
 /* New Year cards: the gold seal with the year, confetti out of the envelope, and a few small fireworks while it waits */
 function pop() {
@@ -658,8 +871,10 @@ async function makePicture() {
 
   // 4. the riverside across the water, and the pier in front (New Year cards)
   if (NY) {
-    const [left, mid, right] = await Promise.all(RIVER.files.map(loadImg)), h = 303, w = h * RIVER.ratio, x0 = 452, y0 = H - 120 - h;
-    x.drawImage(left, x0 - w + 1, y0, w, h); x.drawImage(mid, x0, y0, w, h); x.drawImage(right, x0 + w - 1, y0, w, h);
+    await CITY.load();
+    const x0 = 452;
+    x.save(); x.translate(x0, H - 120 - 303); x.scale(CITY.K, CITY.K);
+    CITY.paint(x, 3, -x0 / CITY.K, (W - x0) / CITY.K); x.restore();
     const pier = pierTile(3);
     for (let px = 0; px < W; px += 240) x.drawImage(pier, px, H - 160, 240, 160);
   }

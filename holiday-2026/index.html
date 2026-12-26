@@ -14,6 +14,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <style>
   @font-face { font-family: Chewy; src: url(fonts/chewy-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+  /* Burmese handwriting (Z01-Umoe002), used for Burmese letters only */
+  @font-face { font-family: UMoe; font-weight: 400; src: url(fonts/z01-umoe002.woff2) format('woff2'); font-display: swap; unicode-range: U+1000-109F; }
   @font-face { font-family: Caveat; font-weight: 700; src: url(fonts/caveat-latin-700-normal.woff2) format('woff2'); font-display: swap; }
 
   :root {
@@ -36,6 +38,11 @@
   body.open #fall { opacity: 1; }
   .bit { position: absolute; top: -30px; background: var(--cream); border-radius: 50%; animation: fall linear infinite; }
   .bit.s { border-radius: 0; clip-path: var(--star); background: var(--gold); }
+  /* New Year cards: the falling bits are paper confetti, and paper fireworks open in the sky */
+  .bit.c { border-radius: 2px; animation-name: confetti; }
+  @keyframes confetti { from { transform: translate(0, -5vh) rotate(0deg) rotateX(0deg); } to { transform: translate(var(--dx), 108vh) rotate(var(--rot)) rotateX(var(--flip)); } }
+  #fwc { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  body.ny .star { display: none; }
   @keyframes fall { from { transform: translate(0, -5vh) rotate(0deg); } to { transform: translate(var(--dx), 108vh) rotate(var(--rot)); } }
 
   /* the stage is 720 wide and 1280 to 1600 tall (taller on phones), scaled to fit any screen */
@@ -64,7 +71,7 @@
   .env i::after { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .35; mix-blend-mode: multiply; }
   .seal { left: 220px; top: 152px; width: 120px; z-index: 5; transition: transform .45s cubic-bezier(.4, 1.6, .5, 1), opacity .35s .1s; }
   body.opening .seal { transform: scale(1.5) rotate(40deg); opacity: 0; }
-  .for { left: 0; right: 0; bottom: 22px; z-index: 4; text-align: center; font: 700 50px/1 Caveat, cursive; color: #4a3524; transform: rotate(-2deg); white-space: nowrap; }
+  .for { left: 0; right: 0; bottom: 22px; z-index: 4; text-align: center; font: 700 50px/1 Caveat, UMoe, cursive; color: #4a3524; transform: rotate(-2deg); white-space: nowrap; }
   .hint { position: absolute; left: 0; right: 0; top: calc(50% + 240px); text-align: center; font: 700 40px/1 Caveat, cursive; color: var(--cream); animation: pulse 1.8s ease-in-out infinite; transition: opacity .3s; }
   @keyframes pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
   body.opening .hint { opacity: 0; animation: none; }
@@ -83,7 +90,7 @@
   @keyframes swing { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
   .string { display: block; width: 3px; height: 92px; margin: 0 auto -6px; background: #e9dcc0; border-radius: 2px; }
 
-  .title { left: 0; top: 186px; width: 720px; margin: 0; text-align: center; font-family: Chewy, 'Arial Rounded MT Bold', sans-serif; font-weight: 400; opacity: 1; }
+  .title { left: 0; top: 186px; width: 720px; margin: 0; text-align: center; font-family: Chewy, UMoe, 'Arial Rounded MT Bold', sans-serif; font-weight: 400; opacity: 1; }
   .title span { display: block; white-space: nowrap; }
   .l1 { font-size: 66px; line-height: 1.05; color: var(--cream); text-shadow: 0 5px 0 rgba(0, 0, 0, .28); }
   .l2 { font-size: 98px; line-height: 1.1; color: var(--gold); text-shadow: 0 6px 0 rgba(0, 0, 0, .3); }
@@ -91,7 +98,7 @@
   .title .go b { opacity: 1; transform: none; }
 
   .note { left: 40px; top: 392px; width: 640px; bottom: 250px; transform: translateY(-90px) rotate(7deg); }
-  .note-in { position: absolute; inset: 0; transform: rotate(-1.5deg); background: var(--cream); border-radius: 3px; padding: 56px 42px 26px; color: var(--ink); font-family: Caveat, 'Noto Sans Myanmar', 'Myanmar Text', 'Myanmar Sangam MN', cursive; font-weight: 700; }
+  .note-in { position: absolute; inset: 0; transform: rotate(-1.5deg); background: var(--cream); border-radius: 3px; padding: 56px 42px 26px; color: var(--ink); font-family: Caveat, UMoe, 'Noto Sans Myanmar', 'Myanmar Text', 'Myanmar Sangam MN', cursive; font-weight: 700; }
   .note-in::after { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .22; mix-blend-mode: multiply; pointer-events: none; }
   .tape { position: absolute; left: 248px; top: -18px; width: 144px; height: 40px; transform: rotate(-4deg); background: repeating-linear-gradient(135deg, rgba(230, 115, 111, .9) 0 10px, rgba(240, 150, 140, .9) 10px 20px); }
   .flow { height: 100%; overflow: hidden; }
@@ -106,24 +113,57 @@
   .sign { margin-top: .55em; font-size: 46px; line-height: 1.1; white-space: pre-wrap; overflow-wrap: break-word; opacity: 0; transition: opacity .8s; }
   .sign.go { opacity: 1; }
 
-  .phuu { left: 445px; bottom: -20px; width: 265px; z-index: 3; transform: translateY(560px); transition-duration: 1.2s; }
+  /* who is on the card: Phuu alone (Happy Holidays) or Phuu and KoKo on their bench (Happy New Year) */
+  .who { z-index: 3; transform: translateY(560px); transition-duration: 1.2s; }
+  .who-in { position: relative; }
   .body { position: relative; }
-  .phuu-in { position: relative; animation: rock 5s ease-in-out infinite; transform-origin: 50% 85%; }
+  .arm { position: absolute; left: 0; top: 0; }
+  .phuu { left: 445px; bottom: -20px; width: 265px; }
+  .phuu .who-in { animation: rock 5s ease-in-out infinite; transform-origin: 50% 85%; }
   @keyframes rock { 0%, 100% { transform: translateY(0) rotate(-1.2deg); } 50% { transform: translateY(-8px) rotate(1.2deg); } }
-  .arm { position: absolute; left: 0; top: 0; transform-origin: 28.43% 48.10%; animation: wave 1.5s ease-in-out infinite; }
+  .phuu .arm { transform-origin: 28.43% 48.10%; animation: wave 1.5s ease-in-out infinite; }
   @keyframes wave { 0%, 12%, 100% { transform: rotate(0deg); } 50%, 62% { transform: rotate(-9deg); } }
 
-  #again { position: fixed; left: 14px; bottom: 12px; z-index: 60; border: 0; background: none; padding: 6px; font: 700 22px Caveat, cursive; color: var(--cream); opacity: 0; pointer-events: none; cursor: pointer; transition: opacity .6s; text-decoration: underline; }
-  body.done #again { opacity: .75; pointer-events: auto; }
+  .duo { left: 165px; bottom: 52px; width: 390px; }
+  .a1 { transform-origin: 23.04% 47.40%; animation: wave1 1s ease-in-out infinite alternate; }
+  .a2 { transform-origin: 75.80% 47.22%; animation: wave2 1.15s ease-in-out infinite alternate; }
+  @keyframes wave1 { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+  @keyframes wave2 { from { transform: rotate(7deg); } to { transform: rotate(-7deg); } }
+
+  /* New Year cards: the note ends above the two of them. Behind them is the Bangkok riverside across the water,
+     and under their bench a wooden pier, drawn by the script further down */
+  body.ny .note { bottom: 445px; }
+  body.ny .keep, body.ny .flow::before { display: none; }
+  #city { position: fixed; left: 0; bottom: 0; width: 100%; height: 0; pointer-events: none; opacity: 0; transform: translateY(60px); transition: opacity 1.4s, transform 1.4s cubic-bezier(.2, .9, .3, 1); }
+  body.open #city { opacity: 1; transform: none; }
+  .city-s { position: absolute; left: 0; bottom: 0; transform: scale(var(--s, .5)); transform-origin: 0 100%; }
+  .track { display: flex; align-items: flex-end; margin-bottom: 110px; }
+  .track img { flex: none; width: auto; height: 310px; margin-left: -1px; }
+  .track img:nth-child(even) { transform: scaleX(-1); }
+  .pier { position: absolute; left: 0; bottom: 0; width: calc(100vw / var(--s, .5) + 4px); height: 160px; background: 0 100% / 240px 160px repeat-x; filter: drop-shadow(0 -2px 4px rgba(0, 0, 0, .3)); }
+
+  #again, #save { position: fixed; left: 14px; bottom: 12px; z-index: 60; border: 0; background: none; padding: 6px; font: 700 22px Caveat, cursive; color: var(--cream); opacity: 0; pointer-events: none; cursor: pointer; transition: opacity .6s; text-decoration: underline; text-shadow: 0 1px 5px rgba(0, 0, 0, .85); }
+  #save { left: auto; right: 14px; }
+  body.done #again, body.done #save { opacity: .8; pointer-events: auto; }
+
+  /* the card as a picture, shown so the person can save it */
+  #shot { position: fixed; inset: 0; z-index: 80; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 18px; background: rgba(12, 18, 40, .94); font: 16px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--cream); text-align: center; }
+  #shot.show { display: flex; }
+  #shot img { width: auto; max-width: min(100%, 900px); max-height: 66vh; border-radius: 6px; box-shadow: 0 8px 30px rgba(0, 0, 0, .5); -webkit-touch-callout: default; user-select: auto; }
+  #shot p { margin: 0; max-width: 30em; }
+  #shot button { font: inherit; font-weight: 700; padding: 10px 20px; margin: 0 5px; border: 1px solid var(--cream); border-radius: 4px; background: var(--cream); color: var(--sky); cursor: pointer; }
+  #shot button.plain { background: none; color: var(--cream); }
 
   @media (prefers-reduced-motion: reduce) {
-    .env, .moon img, .swing, .phuu-in, .arm, .tw, .hint { animation: none; }
+    .env, .moon img, .swing, .who-in, .arm, .tw, .hint { animation: none; }
     .bit { display: none; }
   }
 </style>
 </head>
 <body>
 <div id="sky"></div>
+<canvas id="fwc"></canvas>
+<div id="city"><div class="city-s"><div class="track" id="track"></div><div class="pier" id="pier"></div></div></div>
 <div id="fall"></div>
 
 <main id="stage">
@@ -133,12 +173,7 @@
 
     <h1 class="it title on"><span class="l1" data-at="1200"></span><span class="l2" data-at="1750"></span></h1>
 
-    <div class="it phuu paper" data-at="2500">
-      <div class="phuu-in">
-        <img class="arm" src="art/phuu-arm.webp" alt="">
-        <img class="body" src="art/phuu-static.webp" alt="Phuu, a paper puppet in a red hat and holiday sweater, sits on a small planet and waves">
-      </div>
-    </div>
+    <div class="it who paper" data-at="2500"><div class="who-in" id="who"></div></div>
 
     <div class="it note paper" data-at="3300">
       <div class="note-in">
@@ -167,12 +202,20 @@
 </main>
 
 <button id="again" type="button">Open again</button>
+<button id="save" type="button">Save as picture</button>
+
+<div id="shot" role="dialog" aria-label="Your card as a picture">
+  <img id="shotimg" alt="Your card as a picture">
+  <p id="shothint">Press and hold the picture to save it, or use the button.</p>
+  <div><button id="shotsave" type="button">Save picture</button><button id="shotclose" class="plain" type="button">Close</button></div>
+</div>
 
 <script>
 /* ---------- what the card says ----------
    The name, message and sign-off travel in the link, after the # sign
    (made with make.html). Nothing is sent to any server.               */
 const SAMPLE = {
+  g: 'ny',
   to: '',
   msg: 'Your message goes here.\n\nEach person gets their own link, with their own name and message.',
   from: 'Phuu'
@@ -184,7 +227,8 @@ function readLink() {
   try {
     const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
-    return { to: String(data.to || ''), msg: String(data.msg || ''), from: String(data.from || '') };
+    // g is the greeting. Links made before the New Year version have no g and stay "Happy Holidays".
+    return { g: data.g === 'ny' ? 'ny' : 'hol', to: String(data.to || ''), msg: String(data.msg || ''), from: String(data.from || '') };
   } catch (e) { return SAMPLE; }
 }
 const card = readLink();
@@ -195,8 +239,8 @@ const rand = (a, b) => a + Math.random() * (b - a);
 /* scale the stage to the screen */
 function fit() {
   const s = Math.min(innerWidth / 720, innerHeight / 1280);
-  const h = Math.max(1280, Math.min(1600, innerHeight / s));   // use the extra height of a phone screen
-  $('#stage').style.setProperty('--s', s);
+  const h = Math.max(1280, Math.min(1700, innerHeight / s));   // use the extra height of a phone screen
+  document.documentElement.style.setProperty('--s', s);
   $('#stage').style.setProperty('--h', Math.round(h) + 'px');
 }
 fit();
@@ -209,17 +253,211 @@ for (let i = 0; i < 44; i++) {
   e.style.cssText = `left:${rand(0, 100)}%;top:${rand(0, 100)}%;width:${z}px;height:${z}px;background:${COLORS[i % COLORS.length]};animation-duration:${rand(2.4, 5)}s;animation-delay:${-rand(0, 5)}s`;
   $('#sky').appendChild(e);
 }
-for (let i = 0; i < 34; i++) {
+const NY = card.g === 'ny';
+document.body.classList.add(card.g);
+for (let i = 0; i < (NY ? 42 : 34); i++) {
   const e = document.createElement('i'), star = i % 5 === 0, z = star ? rand(12, 20) : rand(6, 14);
-  e.className = 'bit' + (star ? ' s' : '');
-  e.style.cssText = `left:${rand(-5, 100)}%;width:${z}px;height:${z}px;opacity:${rand(.5, .95)};--dx:${rand(-60, 90)}px;--rot:${rand(-360, 360)}deg;animation-duration:${rand(9, 19)}s;animation-delay:${-rand(0, 19)}s`;
+  e.className = 'bit' + (star ? ' s' : NY ? ' c' : '');
+  const size = NY && !star ? `width:${rand(9, 16)}px;height:${rand(5, 9)}px;background:${COLORS[i % COLORS.length]}` : `width:${z}px;height:${z}px`;
+  e.style.cssText = `left:${rand(-5, 100)}%;${size};opacity:${rand(.5, .95)};--dx:${rand(-60, 90)}px;--rot:${rand(-360, 360)}deg;--flip:${rand(540, 1440)}deg;animation-duration:${rand(9, 19)}s;animation-delay:${-rand(0, 19)}s`;
   $('#fall').appendChild(e);
 }
 
+/* ---------- paper fireworks (New Year cards only) ----------
+   Rockets rise from behind the skyline and open into bursts of cut paper.
+   Each burst is a list of rays, dots and sparkles; draw() shows it at any moment,
+   so the same code draws the moving sky and the saved picture. */
+const FW = (() => {
+  const GOLD = '#f3b93f', CREAM = '#f3e7cf', CORAL = '#e6736f', TEAL = '#4aa5a8', PINK = '#f4a9a2', MINT = '#8fd3c8';
+  const PALS = [[GOLD, CREAM, CORAL], [CORAL, GOLD, CREAM], [TEAL, CREAM, GOLD], [PINK, CREAM, GOLD], [MINT, GOLD, CREAM], [CREAM, GOLD, TEAL]];
+  const KINDS = ['peony', 'peony', 'double', 'willow', 'ring', 'crackle'];
+  const TAU = Math.PI * 2;
+
+  function make(x, y, R, kind, rnd = Math.random) {
+    const r = (a, b) => a + rnd() * (b - a), pal = PALS[Math.floor(rnd() * PALS.length)];
+    const b = { x, y, R, rays: [], dots: [], stars: [], life: 0 };
+    const ring = (n, len, w, col, o = {}) => {
+      const turn = r(0, TAU);
+      for (let i = 0; i < n; i++) b.rays.push({ a: turn + TAU / n * i + r(-.05, .05), R: len * r(.93, 1.05), w, col, k: 3.6, g: R * .1, lag: .14, life: 1.45, delay: 0, tip: null, ...o });
+    };
+    const sparkle = (n, from, to, o = {}) => {
+      for (let i = 0; i < n; i++) {
+        const a = r(0, TAU), d = R * r(from, to);
+        b.stars.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, z: R * r(.08, .15), col: pal[i % 3], delay: r(.25, 1), life: r(.5, .9), rot: r(0, TAU), fall: R * .25, ...o });
+      }
+    };
+    if (kind === 'peony') {          // three rings of rays, dots at the tips
+      ring(18, R, R * .07, pal[0], { tip: pal[1] }); ring(12, R * .6, R * .055, pal[1]); ring(8, R * .3, R * .045, pal[2]); sparkle(8, .5, 1.05);
+    } else if (kind === 'double') {  // a small burst, then a big one around it
+      ring(14, R * .58, R * .06, pal[1]); ring(22, R, R * .065, pal[0], { delay: .3, tip: pal[2] }); sparkle(6, .3, .9);
+    } else if (kind === 'willow') {  // long gold trails that droop
+      ring(17, R, R * .05, GOLD, { k: 2.4, g: R * .42, lag: .55, life: 2.5, tip: CREAM }); ring(9, R * .4, R * .045, CREAM, { life: 1.1 });
+    } else if (kind === 'ring') {    // a ring of dots
+      const n = 22, turn = r(0, TAU);
+      for (let i = 0; i < n; i++) b.dots.push({ a: turn + TAU / n * i, R, z: R * .058, col: i % 2 ? pal[0] : pal[1], k: 3.6, life: 1.5 });
+      ring(10, R * .5, R * .055, pal[2]); sparkle(5, 0, .3, { delay: .1 });
+    } else {                         // crackle: a small burst, then sparkles popping all around
+      ring(12, R * .45, R * .055, pal[0], { life: 1 }); sparkle(22, .3, 1.05);
+    }
+    b.life = Math.max(0, ...b.rays.map(q => q.delay + q.life), ...b.dots.map(q => q.life), ...b.stars.map(q => q.delay + q.life));
+    return b;
+  }
+
+  const star4 = (c, x, y, z, rot) => {
+    c.beginPath();
+    for (let i = 0; i < 8; i++) { const a = rot + TAU / 8 * i, d = i % 2 ? z * .36 : z; c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
+    c.closePath(); c.fill();
+  };
+  function draw(c, b, t) {            // t: seconds since the burst opened
+    c.lineCap = 'round';
+    if (t < .22) { c.globalAlpha = (1 - t / .22) * .9; c.fillStyle = CREAM; c.beginPath(); c.arc(b.x, b.y, b.R * (.06 + .3 * t / .22), 0, TAU); c.fill(); }
+    for (const q of b.rays) {
+      const u = t - q.delay; if (u <= 0 || u >= q.life) continue;
+      const al = Math.min(1, (q.life - u) / (q.life * .45)), e = v => 1 - Math.exp(-q.k * Math.max(0, v)), cs = Math.cos(q.a), sn = Math.sin(q.a);
+      const dh = q.R * e(u), hx = b.x + cs * dh, hy = b.y + sn * dh + q.g * u * u;
+      c.globalAlpha = al; c.strokeStyle = q.col; c.lineWidth = q.w * (.55 + .45 * al);
+      c.beginPath();
+      if (q.lag > .3) {               // a drooping trail
+        for (let i = 0; i <= 7; i++) { const v = Math.max(0, u - q.lag * (1 - i / 7)), d = q.R * e(v); c.lineTo(b.x + cs * d, b.y + sn * d + q.g * v * v); }
+      } else {                        // a strip of paper that flies out and keeps its length
+        const dt = Math.max(0, Math.min(q.R * e(u - q.lag), dh - q.R * .2 * (.4 + .6 * al))), drop = q.g * u * u;
+        c.moveTo(b.x + cs * dt, b.y + sn * dt + drop); c.lineTo(hx, hy);
+      }
+      c.stroke();
+      if (q.tip && u > .12) { c.fillStyle = q.tip; c.globalAlpha = al * (.65 + .35 * Math.sin(u * 22 + q.a * 7)); c.beginPath(); c.arc(hx + cs * q.w * 1.9, hy + sn * q.w * 1.9, q.w * .55, 0, TAU); c.fill(); }
+    }
+    for (const q of b.dots) {
+      if (t >= q.life) continue;
+      const al = Math.min(1, (q.life - t) / (q.life * .45)), d = q.R * (1 - Math.exp(-q.k * t));
+      c.globalAlpha = al; c.fillStyle = q.col; c.beginPath(); c.arc(b.x + Math.cos(q.a) * d, b.y + Math.sin(q.a) * d + b.R * .1 * t * t, q.z * (.6 + .4 * al), 0, TAU); c.fill();
+    }
+    for (const q of b.stars) {
+      const u = t - q.delay; if (u <= 0 || u >= q.life) continue;
+      const al = Math.min(1, (q.life - u) / (q.life * .5)), pop = u < .1 ? u / .1 * 1.3 : 1.3 - .3 * Math.min(1, (u - .1) / .12);
+      c.globalAlpha = al; c.fillStyle = q.col; star4(c, b.x + q.x, b.y + q.y + q.fall * u * u, q.z * pop, q.rot + u * 1.5);
+    }
+    c.globalAlpha = 1;
+  }
+
+  /* the moving sky */
+  let cv, ctx, raf = 0, on = false, rockets = [], bursts = [], recent = [], t0 = 0, next = 0;
+  const now = () => performance.now() / 1000;
+  function size() { const d = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * d; cv.height = innerHeight * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+  function launch(t) {
+    const s = Math.min(innerWidth / 720, innerHeight / 1280), W = innerWidth, wide = W > 720 * s * 1.35;
+    const R = rand(72, 132) * s * (wide ? 1.5 : 1), skyline = innerHeight - 420 * s, note = $('.note').getBoundingClientRect();
+    let best = null, top = -1e9;
+    for (let i = 0; i < 8; i++) {     // try a few places: prefer open sky beside the note, away from the last bursts
+      const x = rand(R * .5, W - R * .5), y = rand(R * .7 + 8, Math.max(R, skyline - R * .2));
+      const out = Math.max(note.left - x, x - note.right, note.top - y, y - note.bottom);
+      const apart = Math.min(9999, ...recent.map(p => Math.hypot(p.x - x, p.y - y)));
+      const score = Math.min(out, R * .9) + Math.min(apart, R * 2) * .5 + rand(0, R * .4);
+      if (score > top) { top = score; best = { x, y }; }
+    }
+    recent = [best, ...recent].slice(0, 3);
+    rockets.push({ x0: best.x + rand(-60, 60) * s, y0: innerHeight - 330 * s, x1: best.x, y1: best.y, t, dur: rand(.65, .95), R, w: 5 * s, kind: KINDS[Math.floor(Math.random() * KINDS.length)] });
+  }
+  function frame() {
+    raf = requestAnimationFrame(frame);
+    const t = now();
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    if (t >= next) {                  // a lively show for the first seconds, then a calmer pace
+      launch(t);
+      const busy = Math.min(2.2, Math.max(1, innerWidth / innerHeight * 1.2));
+      next = t + (t - t0 < 6 ? rand(.25, .5) : rand(1.3, 2.5) / busy);
+    }
+    rockets = rockets.filter(k => {
+      const p = (t - k.t) / k.dur;
+      if (p >= 1) { bursts.push({ b: make(k.x1, k.y1, k.R, k.kind), t }); return false; }
+      const at = q => { const u = 1 - (1 - Math.max(0, q)) ** 2; return [k.x0 + (k.x1 - k.x0) * u + Math.sin(q * 10) * k.w * .6, k.y0 + (k.y1 - k.y0) * u]; };
+      const [hx, hy] = at(p), [tx, ty] = at(p - .14);
+      ctx.lineCap = 'round'; ctx.globalAlpha = .9; ctx.strokeStyle = CREAM; ctx.lineWidth = k.w;
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+      ctx.fillStyle = GOLD;
+      [.2, .28, .37].forEach((back, i) => { const [dx, dy] = at(p - back); ctx.globalAlpha = .7 - i * .2; ctx.beginPath(); ctx.arc(dx, dy, k.w * (.55 - i * .12), 0, TAU); ctx.fill(); });
+      ctx.globalAlpha = 1;
+      return true;
+    });
+    bursts = bursts.filter(o => { const u = t - o.t; if (u > o.b.life) return false; draw(ctx, o.b, u); return true; });
+  }
+  function start() {
+    if (on || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    on = true; cv = $('#fwc'); ctx = cv.getContext('2d'); size();
+    rockets = []; bursts = []; recent = []; t0 = now(); next = t0 + .1;
+    frame();
+  }
+  function stop() { on = false; cancelAnimationFrame(raf); rockets = []; bursts = []; if (ctx) ctx.clearRect(0, 0, innerWidth, innerHeight); }
+  addEventListener('resize', () => { if (on) size(); });
+  return { make, draw, start, stop };
+})();
+
+/* ---------- the wooden pier (New Year cards only) ----------
+   One 240-wide piece, drawn like cut paper: mooring posts and rope at the back, deck boards,
+   a front beam, and posts going down into the water. It repeats sideways across the screen. */
+function pierTile(k = 2) {
+  const W = 240, H = 160, c = document.createElement('canvas');
+  c.width = W * k; c.height = H * k;
+  const x = c.getContext('2d'); x.scale(k, k);
+  const TOP = 40, DECK = 76, BEAM = 18, under = TOP + DECK + BEAM;
+  // water under the pier, with a few small waves and the shadow of the deck
+  x.fillStyle = '#184944'; x.fillRect(0, under - 2, W, H);
+  x.strokeStyle = '#2f736a'; x.lineWidth = 3; x.lineCap = 'round';
+  [[70, under + 15, 26], [188, under + 11, 22], [112, under + 21, 16], [222, under + 20, 12], [8, under + 20, 12]].forEach(([wx, wy, wl]) => { x.beginPath(); x.moveTo(wx, wy); x.lineTo(wx + wl, wy); x.stroke(); });
+  x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(0, under - 2, W, 9);
+  // posts
+  [28, 148].forEach(px => {
+    x.fillStyle = '#8b5231'; x.fillRect(px, under - 2, 24, H);
+    x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(px + 16, under - 2, 8, H);
+    x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(px, under - 2, 24, 9);
+  });
+  // rope and mooring posts along the back edge
+  x.strokeStyle = '#e9dcc0'; x.lineWidth = 4;
+  [-32, 88, 208].forEach(rx => { x.beginPath(); x.moveTo(rx, TOP - 22); x.quadraticCurveTo(rx + 60, TOP + 2, rx + 120, TOP - 22); x.stroke(); });
+  [88, 208].forEach(bx => {
+    x.fillStyle = '#a8653f'; x.fillRect(bx - 8, TOP - 28, 16, 36);
+    x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(bx + 2, TOP - 28, 6, 36);
+    x.fillStyle = '#8b5231'; x.beginPath(); x.roundRect(bx - 11, TOP - 36, 22, 10, 4); x.fill();
+  });
+  // deck boards
+  ['#dc9b68', '#d38f5d', '#e0a270', '#d69462', '#dc9b68', '#cf8a58'].forEach((tone, i) => { x.fillStyle = tone; x.fillRect(i * 40, TOP, 40, DECK); });
+  x.fillStyle = '#b9764a'; x.fillRect(0, TOP, W, 5);
+  x.strokeStyle = '#9c5d39'; x.lineWidth = 2; x.lineCap = 'butt';
+  for (let i = 0; i < 6; i++) { x.beginPath(); x.moveTo(i * 40, TOP); x.lineTo(i * 40, TOP + DECK); x.stroke(); }
+  x.fillStyle = '#8a5030';
+  for (let i = 0; i < 6; i++) [TOP + 13, TOP + DECK - 9].forEach(ny => { x.beginPath(); x.arc(i * 40 + 20, ny, 2.2, 0, 7); x.fill(); });
+  // front beam
+  x.fillStyle = '#b06a42'; x.fillRect(0, TOP + DECK, W, BEAM);
+  x.fillStyle = '#c98456'; x.fillRect(0, TOP + DECK, W, 3);
+  x.fillStyle = '#7c4526'; x.fillRect(0, under - 4, W, 4);
+  x.fillStyle = '#6d3c20';
+  [40, 160].forEach(px => { x.beginPath(); x.arc(px, TOP + DECK + 9, 3, 0, 7); x.fill(); });
+  return c;
+}
+
+/* who is on the card, and the riverside behind them */
+const who = $('#who');
+const pic = (cls, src, alt) => { const im = new Image(); im.className = cls; im.src = src; im.alt = alt || ''; who.appendChild(im); };
+if (NY) {
+  who.parentNode.classList.add('duo');
+  pic('arm a1', 'art/duo-arm-phuu.webp');
+  pic('arm a2', 'art/duo-arm-koko.webp');
+  pic('body', 'art/duo-static.webp', 'Phuu and KoKo, two paper puppets in party hats, sit side by side on a wooden bench and wave');
+  // the riverside picture is laid end to end, every second copy mirrored, so the joins match on wide screens
+  const tile = Math.round(310 * 2.3818);
+  for (let i = 0; i < 8; i++) { const im = new Image(); im.src = 'art/riverside.webp'; im.alt = ''; im.style.width = tile + 'px'; $('#track').appendChild(im); }
+  $('#pier').style.backgroundImage = `url(${pierTile().toDataURL()})`;
+} else {
+  who.parentNode.classList.add('phuu');
+  pic('arm', 'art/phuu-arm.webp');
+  pic('body', 'art/phuu-static.webp', 'Phuu, a paper puppet in a red hat and holiday sweater, sits on a small planet and waves');
+}
+
 /* text */
+// split into whole letters, so a Burmese letter keeps its vowel signs
+const pieces = t => window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(t)].map(q => q.segment) : [...t];
 function letters(el, text) {
   el.textContent = '';
-  [...text].forEach((ch, i) => {
+  pieces(text).forEach((ch, i) => {
     const b = document.createElement('b');
     b.textContent = ch;
     b.style.setProperty('--d', i * 45 + 'ms');
@@ -236,8 +474,9 @@ function shrinkToWidth(el, max, start, min) {
   el.style.display = keep;
 }
 const name = card.to.trim();
-letters($('.l1'), name ? 'Happy Holidays,' : 'Happy');
-letters($('.l2'), name ? name + '!' : 'Holidays!');
+const GREETING = { ny: ['Happy New Year,', 'Happy', 'New Year!'], hol: ['Happy Holidays,', 'Happy', 'Holidays!'] }[card.g];
+letters($('.l1'), name ? GREETING[0] : GREETING[1]);
+letters($('.l2'), name ? name + '!' : GREETING[2]);
 $('#for').textContent = name ? 'For ' + name : 'For you';
 document.title = name ? 'A card for ' + name : 'A card for you';
 
@@ -254,7 +493,12 @@ parts.forEach(p => {
   msg.appendChild(b);
 });
 const msgTime = n * step;
-sign.textContent = card.from.replace(/ (?=[^\w\s]+$)/u, '\u00a0');   // keep a closing heart with the last word
+card.from.replace(/ (?=[^\w\s]+$)/u, '\u00a0')   // keep a closing heart with the last word
+  .split(/(\s+)/).forEach(p => {
+    if (!p) return;
+    if (/^\s+$/.test(p)) { sign.appendChild(document.createTextNode(p)); return; }
+    const b = document.createElement('b'); b.textContent = p; sign.appendChild(b);
+  });
 if (isMM(card.msg)) msg.classList.add('mm');
 if (isMM(card.from)) sign.classList.add('mm');
 
@@ -262,11 +506,16 @@ function fitText() {
   shrinkToWidth($('.l2'), 660, 98, 44);
   shrinkToWidth($('#for'), 500, 50, 26);
   // message and sign-off share the note: shrink both together until they fit
-  const flow = $('#flow');
-  let size = isMM(card.msg) ? 38 : 54;
+  const flow = $('#flow'), note = $('.note');
+  note.style.top = note.style.bottom = '';
+  let size = isMM(card.msg) ? 42 : 54;
   const apply = () => { msg.style.fontSize = size + 'px'; sign.style.fontSize = size + 'px'; };
   apply();
   while (flow.scrollHeight > flow.clientHeight + 1 && size > 20) { size -= 1; apply(); }
+  if (NY) {   // a short message: make the note only as tall as the words need, and leave the rest to the sky
+    const spare = flow.clientHeight - (sign.offsetTop + sign.offsetHeight - msg.offsetTop) - 8;
+    if (spare > 24) { note.style.top = Math.round(392 + spare * .4) + 'px'; note.style.bottom = Math.round(445 + spare * .6) + 'px'; }
+  }
 }
 fitText();
 addEventListener('resize', () => { fit(); fitText(); });
@@ -281,6 +530,7 @@ function open() {
   B.add('opening');
   later(650, () => B.add('out'));
   later(1550, () => B.add('zoom', 'open'));
+  if (NY) later(1900, FW.start);
   const T = 1900;
   document.querySelectorAll('#card [data-at]').forEach(el => {
     later(T + +el.dataset.at, () => el.classList.add(el.classList.contains('it') ? 'on' : 'go'));
@@ -292,11 +542,150 @@ function open() {
 }
 function reset() {
   timers.forEach(clearTimeout); timers = [];
+  FW.stop();
   document.body.classList.remove('opening', 'out', 'zoom', 'open', 'done');
   document.querySelectorAll('#card .on, #card .go').forEach(el => { if (!el.classList.contains('title')) el.classList.remove('on', 'go'); });
 }
 $('#env').addEventListener('click', open);
 $('#again').addEventListener('click', () => { reset(); setTimeout(open, 700); });
+
+/* ---------- save as picture ----------
+   Draws the opened card again on a canvas, reading every position from the page,
+   so the picture matches what the person sees. Nothing leaves their device. */
+const loadImg = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
+async function makePicture() {
+  await document.fonts.ready;
+  // a horizontal 4:3 postcard: greeting and characters on the left, the note on the right
+  const W = 1200, H = 900, k = 4 / 3;
+  const c = document.createElement('canvas'); c.width = W * k; c.height = H * k;
+  const x = c.getContext('2d'); x.scale(k, k);
+  const shadow = on => { x.shadowColor = on ? 'rgba(0,0,0,.38)' : 'transparent'; x.shadowBlur = on ? 6 * k : 0; x.shadowOffsetY = on ? 7 * k : 0; };
+  let seed = 7; const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); };
+  const starPath = (cx, cy, r) => { x.beginPath(); for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, q = i % 2 ? r * .42 : r; x.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } x.closePath(); };
+  const GOLD = '#f3b93f', CREAM = '#f3e7cf', CORAL = '#e6736f', TEAL = '#4aa5a8';
+
+  // 1. the note is laid out by the browser in a hidden copy, so line breaks (Burmese too) are the browser's own
+  const NW = 600, PAD = [54, 40, 30], MAXH = 770;
+  const box = document.createElement('div');
+  box.style.cssText = `position:fixed;left:-3000px;top:0;width:${NW - PAD[1] * 2}px;visibility:hidden;font-family:${getComputedStyle($('.note-in')).fontFamily};font-weight:700`;
+  const m2 = msg.cloneNode(true), s2 = sign.cloneNode(true); m2.removeAttribute('id'); s2.removeAttribute('id');
+  box.append(m2, s2); document.body.appendChild(box);
+  let size = isMM(card.msg) ? 38 : 46;
+  const setSize = () => { m2.style.fontSize = s2.style.fontSize = size + 'px'; };
+  setSize();
+  while (box.offsetHeight > MAXH - PAD[0] - PAD[2] && size > 16) { size -= 1; setSize(); }
+  const br = box.getBoundingClientRect(), words = [], NH = Math.ceil(br.height) + PAD[0] + PAD[2];
+  box.querySelectorAll('b').forEach(b => {
+    const font = `700 ${size}px ${getComputedStyle(b).fontFamily}`;
+    if (b.getClientRects().length < 2) { const r = b.getBoundingClientRect(); words.push({ t: b.textContent, x: r.left - br.left, y: r.top - br.top + r.height / 2, font }); return; }
+    const node = b.firstChild, range = document.createRange(); let at = 0, line = null;   // a long word that wraps
+    pieces(b.textContent).forEach(q => {
+      range.setStart(node, at); range.setEnd(node, at += q.length);
+      const r = range.getBoundingClientRect();
+      if (line && (!r.height || Math.abs(r.top - line.top) < 3)) { line.t += q; return; }
+      words.push(line = { t: q, top: r.top, x: r.left - br.left, y: r.top - br.top + r.height / 2, font });
+    });
+  });
+  box.remove();
+
+  // 2. sky and stars
+  const g = x.createRadialGradient(W * .35, H * .25, 0, W * .35, H * .25, W * .8);
+  g.addColorStop(0, '#243463'); g.addColorStop(.7, '#1b2748'); g.addColorStop(1, '#1b2748');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 46; i++) { x.fillStyle = COLORS[i % 4]; x.globalAlpha = rnd(.5, .9); starPath(rnd(0, W), rnd(0, H - (NY ? 250 : 0)), rnd(4, 11)); x.fill(); }
+  x.globalAlpha = 1;
+
+  // 3. fireworks, each caught at a good moment
+  if (NY) [[452, 106, 94, 'peony', .62], [70, 452, 58, 'ring', .6], [516, 468, 64, 'crackle', .8], [1146, 66, 92, 'willow', 1.05], [292, 62, 46, 'double', .8]]
+    .forEach(([bx, by, R, kind, t]) => FW.draw(x, FW.make(bx, by, R, kind, () => rnd(0, 1)), t));
+
+  // 4. the riverside across the water, and the pier in front (New Year cards)
+  if (NY) {
+    const river = await loadImg('art/riverside.webp'), h = 290, w = h * river.width / river.height, x0 = 452, y0 = H - 110 - h;
+    x.drawImage(river, x0, y0, w, h);
+    [x0, x0 + 2 * w].forEach(edge => { x.save(); x.translate(edge, 0); x.scale(-1, 1); x.drawImage(river, 0, y0, w + 1, h); x.restore(); });
+    const pier = pierTile(3);
+    for (let px = 0; px < W; px += 240) x.drawImage(pier, px, H - 160, 240, 160);
+  }
+
+  // 5. confetti or snow
+  for (let i = 0; i < 50; i++) {
+    const px = rnd(0, W), py = rnd(0, H - (NY ? 280 : 0));
+    x.save(); x.translate(px, py); x.rotate(rnd(0, 6.3)); x.globalAlpha = rnd(.55, .95);
+    if (NY) { x.fillStyle = COLORS[i % COLORS.length]; x.fillRect(-7, -4, rnd(10, 16), rnd(5, 9)); }
+    else { x.fillStyle = '#f7efdc'; x.beginPath(); x.arc(0, 0, rnd(3, 7), 0, 6.3); x.fill(); }
+    x.restore();
+  }
+
+  // 6. moon, and the hanging star on Happy Holidays cards
+  shadow(true);
+  x.drawImage($('.moon img'), 34, 26, 138, 138);
+  if (!NY) {
+    const im = $('.star img'), sw = 100, sh = sw * im.naturalHeight / im.naturalWidth;
+    x.fillStyle = '#e9dcc0'; x.fillRect(458.5, 0, 3, 46);
+    x.drawImage(im, 410, 38, sw, sh);
+  }
+  shadow(false);
+
+  // 7. greeting: two centred lines, the name shrunk to fit
+  const CX = 285, l1 = $('.l1'), l2 = $('.l2'), fam = getComputedStyle(l1).fontFamily;
+  const line = (el, y, start, min) => {
+    const t = el.textContent; let fs = start;
+    do { x.font = `400 ${fs}px ${fam}`; } while (x.measureText(t).width > 500 && (fs -= 2) > min);
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = 'rgba(0,0,0,.3)'; x.fillText(t, CX, y + 5);
+    x.fillStyle = getComputedStyle(el).color; x.fillText(t, CX, y);
+  };
+  line(l1, 226, 60, 30); line(l2, 312, 92, 34);
+  x.textAlign = 'left';
+
+  // 8. Phuu, or Phuu and KoKo
+  const body = who.querySelector('.body'), ww = NY ? 400 : 250, wh = ww * body.naturalHeight / body.naturalWidth;
+  shadow(true);
+  who.querySelectorAll('img').forEach(im => x.drawImage(im, CX - ww / 2, H - wh + (NY ? -53 : 22), ww, wh));
+  shadow(false);
+
+  // 9. the note with the message
+  const nx = 566, ny = Math.max(36, Math.round((H - NH) / 2 - (NY ? 34 : 0)));
+  x.save();
+  x.translate(nx + NW / 2, ny + NH / 2); x.rotate(-1.5 * Math.PI / 180); x.translate(-NW / 2, -NH / 2);
+  shadow(true); x.fillStyle = '#f7efdc'; x.beginPath(); x.roundRect(0, 0, NW, NH, 3); x.fill(); shadow(false);
+  x.save(); x.translate(NW / 2, 2); x.rotate(-4 * Math.PI / 180);                       // the strip of tape
+  x.beginPath(); x.rect(-72, -20, 144, 40); x.clip();
+  x.fillStyle = 'rgba(230,115,111,.92)'; x.fillRect(-72, -20, 144, 40);
+  x.strokeStyle = 'rgba(244,160,150,.95)'; x.lineWidth = 10;
+  for (let d = -120; d < 120; d += 28) { x.beginPath(); x.moveTo(d, 30); x.lineTo(d + 60, -30); x.stroke(); }
+  x.restore();
+  x.fillStyle = '#3b2f2a'; x.textBaseline = 'middle';
+  words.forEach(w => { x.font = w.font; x.fillText(w.t, PAD[1] + w.x, PAD[0] + w.y); });
+  x.restore();
+
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', .92));
+}
+
+let shotFile = null, shotUrl = '';
+$('#save').addEventListener('click', async () => {
+  const btn = $('#save'), label = btn.textContent;
+  btn.textContent = 'Making the picture...';
+  try {
+    const blob = await makePicture();
+    shotFile = new File([blob], NY ? 'new-year-card.jpg' : 'holiday-card.jpg', { type: 'image/jpeg' });
+    if (shotUrl) URL.revokeObjectURL(shotUrl);
+    shotUrl = URL.createObjectURL(blob);
+    $('#shotimg').src = shotUrl;
+    $('#shot').classList.add('show');
+  } catch (e) { alert('Sorry, the picture could not be made on this device. You can take a screenshot instead.'); }
+  btn.textContent = label;
+});
+$('#shotsave').addEventListener('click', async () => {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.canShare && navigator.canShare({ files: [shotFile] })) {
+    try { await navigator.share({ files: [shotFile] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = shotUrl; a.download = shotFile.name;
+  document.body.appendChild(a); a.click(); a.remove();
+});
+$('#shotclose').addEventListener('click', () => $('#shot').classList.remove('show'));
 </script>
 </body>
 </html>

@@ -245,6 +245,9 @@
 /* ---------- what the card says ----------
    The name, message and sign-off travel in the link, after the # sign
    (made with make.html). Nothing is sent to any server.               */
+// phones older than iOS 16 cannot draw rounded boxes: give them square ones
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
+
 const SAMPLE = {
   g: 'ny',
   to: '',
@@ -500,6 +503,60 @@ const CITY = (() => {
     [['#3a2f22', 19.5], ['#f1e4c4', 17.5], ['#b9584a', 11], ['#e2705f', 9.5]].forEach(([col, r]) => { c.fillStyle = col; c.beginPath(); c.arc(X, Y, r, 0, TAU); c.fill(); });
   }
 
+  /* small paper people in the boats and the tuk-tuk. A person is drawn from the neck (0,0): head above, shirt below */
+  const INK = '#2a2118', SKIN = ['#e8b88b', '#d39a6b', '#dfab7c'], HAIR = ['#33261f', '#4c3526', '#241c19', '#9a9185'];
+  const SHIRT = ['#e6736f', '#f6e8cb', '#6fb7d6', '#f3b93f', '#b487c4', '#8fd0b8'];
+  // now and then a hand goes up: 0 is resting, 1 is up
+  const hello = (t, n) => { const per = 7 + 4 * hash(n + 5), u = mod(t + 9 * hash(n + 174), per); return Math.max(0, Math.min(1, u / .4, (3 - u) / .4)); };
+  function person(c, t, x, y, o) {
+    const n = o.n, skin = SKIN[mod(n, 3)], hair = HAIR[mod(n * 3 + (o.h || 0), 4)], shirt = o.shirt || SHIRT[mod(n, 6)], f = o.face || 1;
+    const part = (col, draw) => { c.beginPath(); draw(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke(); c.fillStyle = col; c.fill(); };
+    const limb = (col, w, pts) => { [[INK, w + 2.8], [col, w]].forEach(([k, l]) => { c.beginPath(); pts.forEach(q => c.lineTo(q[0], q[1])); c.strokeStyle = k; c.lineWidth = l; c.stroke(); }); };
+    const hand = (a, b) => part(skin, () => c.arc(a, b, 2.9, 0, TAU));
+    c.save(); c.translate(x, y + .5 * Math.sin(t * 1.9 + n)); c.scale(f * (o.s || 1), o.s || 1); c.lineCap = c.lineJoin = 'round';
+    if (o.legs) o.legs.forEach(l => limb('#3f5674', 6.5, l));
+    if (o.look === 'long') part(hair, () => { c.moveTo(-9.6, -10); c.lineTo(9.6, -10); c.lineTo(9.6, 1); c.quadraticCurveTo(9.6, 7, 4, 7); c.lineTo(-4, 7); c.quadraticCurveTo(-9.6, 7, -9.6, 1); c.closePath(); });
+    if (o.back) { limb(shirt, 5.2, [[-6, 4], ...o.back]); hand(...o.back[o.back.length - 1]); }
+    part(shirt, () => { c.moveTo(-4, -1); c.quadraticCurveTo(-10, 0, -10, 7); c.lineTo(-9.5, o.body || 34); c.lineTo(9.5, o.body || 34); c.lineTo(10, 7); c.quadraticCurveTo(10, 0, 4, -1); c.closePath(); });
+    if (o.look === 'bun') part(hair, () => c.arc(-2, -23, 4.4, 0, TAU));
+    part(skin, () => c.arc(0, -10.5, 8.4, 0, TAU));
+    c.fillStyle = hair; c.beginPath(); c.arc(0, -11.5, 9.3, Math.PI * .97, Math.PI * 2.03); c.quadraticCurveTo(4, -16.5, -1, -15.5); c.quadraticCurveTo(-6, -15, -9.2, -10.6); c.fill();
+    c.fillStyle = INK; [-1.6, 4.4].forEach(e => { c.beginPath(); c.arc(e, -10, 1.05, 0, TAU); c.fill(); });
+    c.beginPath(); c.arc(1.5, -8, 2.8, .35, Math.PI - .35); c.strokeStyle = '#a4483c'; c.lineWidth = 1.2; c.stroke();
+    if (o.look === 'hat') part('#ecca80', () => { c.moveTo(-14, -14); c.quadraticCurveTo(-6, -19, -3.5, -24); c.quadraticCurveTo(0, -26.5, 3.5, -24); c.quadraticCurveTo(6, -19, 14, -14); c.quadraticCurveTo(0, -11, -14, -14); });
+    if (o.arm) { limb(shirt, 5.2, [[6, 5], ...o.arm]); hand(...o.arm[o.arm.length - 1]); }
+    else {
+      const up = o.wave ? hello(t, n) : 0, a = 1.45 - up * (2.6 + .3 * Math.sin(t * 9)), far = 10.5 + 5 * up, ex = 8.5 + 9 * Math.cos(a * .55), ey = 5 + 9 * Math.sin(Math.max(.1, a));
+      const hx = ex + far * Math.cos(a), hy = ey + far * Math.sin(a);
+      limb(shirt, 5.2, [[7, 5], [ex, ey]]); limb(skin, 3.6, [[ex, ey], [hx, hy]]); hand(hx, hy);
+    }
+    c.restore();
+  }
+  // everyone on board sits behind the near side of the boat, so they are cut off along its edge
+  const SIDE = { long: [[120, 84], [200, 84.5], [300, 83], [350, 81], [400, 78], [450, 71]], ferry: [[60, 69], [100, 71.5], [200, 73], [300, 71], [345, 67.5], [385, 62]] };
+  function crew(c, t, name, i) {
+    const k = mod(i, 5) * 2, edge = SIDE[name];
+    c.save(); c.beginPath(); c.moveTo(edge[0][0], -60); edge.forEach(q => c.lineTo(q[0], q[1])); c.lineTo(edge[edge.length - 1][0], -60); c.closePath(); c.clip();
+    if (name === 'long') {
+      person(c, t, 195, 32, { n: k + 1, look: 'hat', shirt: '#6fb7d6', body: 30, legs: [[[-4, 30], [-5, 60]], [[4, 30], [6, 60]]], back: [[-11, 17], [-18, 27]] });      // the driver holds the engine
+      person(c, t, 296, 60, { n: k + 3, look: 'long' });
+      person(c, t, 331, 60, { n: k + 6, h: 1, wave: 1 });
+      person(c, t, 372, 58, { n: k + 4, look: 'bun' });
+    } else {
+      person(c, t, 109, 57, { n: k + 2, s: .9, look: 'bun' });
+      person(c, t, 153, 57, { n: k + 5, s: .9, look: 'long' });
+      person(c, t, 210, 57.5, { n: k + 3, s: .9, h: 1, wave: 1 });
+      person(c, t, 279, 57, { n: k + 4, s: .9, look: 'long' });
+      person(c, t, 331, 54, { n: k + 1, s: .9, look: 'hat', shirt: '#f6e8cb', arm: [[14, 13], [20, 9]] });      // the captain
+    }
+    c.restore();
+  }
+  function riders(c, t, i) {                                     // the tuk-tuk drives to the left, so they face left
+    const k = mod(i, 5);
+    person(c, t, 70, 42, { n: k + 7, face: -1, s: .88, shirt: '#6fb7d6', body: 25, legs: [[[0, 26], [16, 26], [17, 46]]], arm: [[11, 13], [20, 12]] });
+    person(c, t, 113, 41, { n: k + 3, face: -1, s: .88, look: 'long', shirt: k % 2 ? '#8fd0b8' : '#f6e8cb', body: 24, legs: [[[0, 25], [16, 25], [17, 44]]], wave: 1 });
+  }
+
   // one row of cut-paper waves, sliding sideways
   function waves(c, t, xa, xb, y, amp, speed, col, edge, n) {
     const sh = t * speed, f = x => y + amp * Math.sin((x - sh) / 47 + n * 2) + amp * .45 * Math.sin((x - sh * 1.35) / 21 + n) + 2 * Math.sin(t * .9 + n * 1.7);
@@ -516,11 +573,12 @@ const CITY = (() => {
   function boats(c, t, xa, xb, o) {
     for (let i = Math.floor((xa - o.x - o.v * t) / o.gap) - 1; ; i++) {
       const x = o.x + i * o.gap + o.v * t; if (x > xb + 700) break; if (x < xa - 700) continue;
-      const im = pics[o.pics[mod(i, o.pics.length)]], w = im.width * o.z, h = im.height * o.z, dir = Math.sign(o.v), bob = Math.sin(t * 1.5 + i * 2) * 2.4;
+      const name = o.pics[mod(i, o.pics.length)], im = pics[name], w = im.width * o.z, h = im.height * o.z, dir = Math.sign(o.v), bob = Math.sin(t * 1.5 + i * 2) * 2.4;
       c.fillStyle = '#d8efe4';                                   // foam behind the boat
       for (let k = 0; k < 4; k++) { const u = mod(t * .55 + k / 4, 1); c.globalAlpha = .55 * (1 - u); lens(c, x - dir * (w * .4 + u * 130), o.y - 5 + (k % 2) * 6, 34 + u * 46, 4); }
       c.globalAlpha = 1;
-      c.save(); c.translate(x, o.y + bob); c.rotate(.011 * Math.sin(t * 1.2 + i)); c.scale(dir, 1); c.drawImage(im, -w / 2, -h, w, h); c.restore();
+      c.save(); c.translate(x, o.y + bob); c.rotate(.011 * Math.sin(t * 1.2 + i)); c.scale(dir, 1); c.drawImage(im, -w / 2, -h, w, h);
+      c.translate(-w / 2, -h); c.scale(o.z, o.z); crew(c, t, name, i); c.restore();
     }
   }
 
@@ -540,7 +598,7 @@ const CITY = (() => {
     }
     for (let i = Math.floor((xa - 1500 + 95 * t) / 3300) - 1; ; i++) {     // a tuk-tuk on the river road
       const x = 1500 + i * 3300 - 95 * t; if (x > xb) break;
-      if (x > xa - 160) c.drawImage(pics.tuk, x, 431 + Math.abs(Math.sin(t * 9)) * -1.4);
+      if (x > xa - 160) { c.save(); c.translate(x, 431 + Math.abs(Math.sin(t * 9)) * -1.4); c.drawImage(pics.tuk, 0, 0); riders(c, t, i); c.restore(); }
     }
     c.fillStyle = '#123f3c'; c.fillRect(xa, 552, xb - xa, H - 510);
     waves(c, t, xa, xb, 567, 3, 16, '#174c48', '#2a6d66', 1);

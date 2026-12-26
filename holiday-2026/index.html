@@ -447,10 +447,11 @@ const CITY = (() => {
   const BEACONS = { mid: [[1427, 158]], left: [], right: [[905, 130], [597, 268], [1117, 292]] };     // red lights on tall towers
   const GLOW = { mid: [[331, '#f3b93f'], [840, '#f3b93f'], [1410, '#f3e7cf']], left: [[371, '#f3b93f'], [915, '#e6736f'], [1332, '#f3b93f']], right: [[265, '#e6736f'], [597, '#f3e7cf'], [905, '#f3b93f'], [1284, '#f3b93f']] };
   const mod = (a, n) => ((a % n) + n) % n, hash = n => mod(Math.sin(n * 127.1 + 11.7) * 43758.5453, 1);
-  const names = { left: 'city-left', mid: 'city-mid', right: 'city-right', front: 'city-front', long: 'boat-long', ferry: 'boat-ferry', train: 'train', tuk: 'tuktuk', wheel: 'wheel', cabin: 'cabin' };
+  const names = { left: 'city-left', mid: 'city-mid', right: 'city-right', front: 'city-front', long: 'boat-long', ferry: 'boat-ferry', train: 'train', tuk: 'tuktuk' };
   let ready = null;
   const load = () => ready = ready || Promise.all(Object.entries(names).map(([k, f]) => new Promise((ok, no) => {
-    const im = new Image(); im.onload = () => { pics[k] = im; ok(); }; im.onerror = no; im.src = `art/${f}.webp`; })));
+    const im = new Image(); im.onload = () => { pics[k] = im; ok(); }; im.onerror = no; im.src = `art/${f}.webp`; })))
+    .then(() => document.fonts.load('40px Chewy').catch(() => 0)).then(buildWheel);
 
   const dot = (c, x, y, r, col, a) => {                          // a small lamp with a soft halo
     if (a <= .02) return;
@@ -488,19 +489,82 @@ const CITY = (() => {
     c.save(); c.beginPath(); c.rect(60, 415, 845, 66); c.clip(); c.drawImage(im, x, 425); c.restore();
   }
 
+  /* the big wheel of Asiatique: white truss spokes, a bright star of lights in the middle, white cabins,
+     tall legs, the blue tent and the Chang sign. The parts are drawn once, then turned and lit in wheel() */
+  const WX = 258, WY = 310, WR = 190, DARK = '#231d2b';
+  function sheet(w, h, draw) {                                   // a small picture, twice the size for sharp edges; 0,0 is its middle
+    const k = document.createElement('canvas'); k.width = w * 2; k.height = h * 2;
+    const c = k.getContext('2d'); c.scale(2, 2); c.translate(w / 2, h / 2); c.lineCap = c.lineJoin = 'round'; draw(c); return k;
+  }
+  function buildWheel() {
+    const line = (c, w, col, pts) => { c.beginPath(); pts.forEach(q => c.lineTo(q[0], q[1])); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
+    const ring = (c, r, w, col) => { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
+    pics.wheel = sheet(410, 410, c => {
+      for (const pass of [0, 1]) {
+        for (let i = 0; i < 20; i++) {                           // truss spokes
+          c.save(); c.rotate(TAU / 20 * i);
+          const y0 = -20, y1 = -WR + 12, n = 11, half = q => 2.6 + 3.2 * q, zig = [];
+          for (let k = 0; k <= n; k++) zig.push([(k % 2 ? 1 : -1) * half(k / n), y0 + (y1 - y0) * k / n]);
+          [[[-half(0), y0], [-half(1), y1]], [[half(0), y0], [half(1), y1]], zig].forEach((q, k) => pass ? line(c, k < 2 ? 1.9 : 1.2, k < 2 ? '#d5dcee' : '#a9b6d8', q) : line(c, k < 2 ? 4.4 : 2.6, DARK, q));
+          c.restore();
+        }
+        const zig = []; for (let k = 0; k <= 120; k++) { const b = TAU / 120 * k, r = k % 2 ? WR - 2 : WR - 13; zig.push([Math.sin(b) * r, -Math.cos(b) * r]); }
+        line(c, pass ? 1.2 : 2.6, pass ? '#a9b6d8' : DARK, zig);
+        ring(c, WR - 13, pass ? 2.2 : 5, pass ? '#d5dcee' : DARK);
+        ring(c, WR, pass ? 5.6 : 9.6, pass ? '#fffaf0' : DARK);
+      }
+    });
+    pics.cabin = sheet(30, 34, c => {                            // hangs from 0,-13
+      line(c, 4, DARK, [[0, -13], [0, -8]]); line(c, 1.8, '#fffaf0', [[0, -13], [0, -8]]);
+      c.beginPath(); c.roundRect(-9.5, -9, 19, 20, 5.5); c.lineWidth = 6; c.strokeStyle = DARK; c.stroke();
+      c.fillStyle = '#5b78c8'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fffaf0'; c.stroke();
+      line(c, 2, '#fffaf0', [[-9, 4], [9, 4]]); line(c, 1.6, '#fffaf0', [[0, -8], [0, 4]]);
+    });
+    pics.sign = sheet(190, 160, c => {
+      const part = (col, draw, w = 3) => { c.beginPath(); draw(); c.lineWidth = w; c.strokeStyle = DARK; c.stroke(); c.fillStyle = col; c.fill(); };
+      part('#f0a93a', () => { c.moveTo(-43, 6); c.bezierCurveTo(-46, -40, -20, -58, 0, -58); c.bezierCurveTo(20, -58, 46, -40, 43, 6); c.closePath(); }, 5);
+      c.fillStyle = '#ffd36e'; for (let i = -3; i <= 3; i++) { c.save(); c.translate(0, -13); c.rotate(i * .36); c.beginPath(); c.ellipse(0, -33, 2.4, 7, 0, 0, TAU); c.fill(); c.restore(); }
+      [-1, 1].forEach(f => {                                     // two white elephants, face to face
+        c.save(); c.translate(0, -8); c.scale(f, 1);
+        part('#fffaf0', () => { c.moveTo(36, 8); c.lineTo(36, -8); c.bezierCurveTo(36, -20, 26, -23, 19, -21); c.bezierCurveTo(12, -27, 5, -22, 6, -14); c.bezierCurveTo(6, -9, 5, -6, 1.6, -7.5); c.lineTo(1.6, -3); c.bezierCurveTo(7, -1, 10, -4, 11, -8); c.lineTo(14, -6); c.lineTo(14, 8); c.closePath(); }, 3.2);
+        c.beginPath(); c.moveTo(17, -19); c.bezierCurveTo(25, -20, 25, -7, 18, -8); c.lineWidth = 1.8; c.strokeStyle = DARK; c.stroke();
+        c.fillStyle = DARK; c.beginPath(); c.arc(11.4, -16, 1.5, 0, TAU); c.fill();
+        c.restore();
+      });
+      c.save(); c.translate(0, 25); c.transform(1, 0, -.12, 1, 0, 0); c.font = "400 60px Chewy, 'Arial Rounded MT Bold', sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle';
+      [[14, DARK], [9, '#fffaf0']].forEach(([w, col]) => { c.lineWidth = w; c.strokeStyle = col; c.strokeText('Chang', 0, 0); });
+      c.fillStyle = '#1f9a4c'; c.fillText('Chang', 0, 0); c.restore();
+    });
+  }
   function wheel(c, t) {
-    const X = 265, Y = 376, a = t * .2;
-    c.save(); c.translate(X, Y); c.rotate(a); c.drawImage(pics.wheel, -142, -142, 284, 284);
-    for (let i = 0; i < 40; i++) { const b = TAU / 40 * i, on = Math.sin(t * 3 + i * TAU / 4) > 0; dot(c, Math.sin(b) * 131, -Math.cos(b) * 131, 3, i % 2 ? '#ffe08a' : '#fff3dc', on ? 1 : .25); }
-    c.restore();
-    for (let i = 0; i < 20; i++) {                               // the cabins always hang upright
-      const b = a + TAU / 20 * i;
-      c.save(); c.translate(X + Math.sin(b) * 127, Y - Math.cos(b) * 127); c.rotate(.07 * Math.sin(t * 1.7 + i)); c.drawImage(pics.cabin, -15.5, -1, 31, 29); c.restore();
+    const a = t * .13;
+    c.save(); c.translate(WX, WY);
+    const g = c.createRadialGradient(0, 0, 20, 0, 0, WR + 60);   // its light in the night air
+    g.addColorStop(0, 'rgba(150,180,255,.34)'); g.addColorStop(.7, 'rgba(120,150,240,.16)'); g.addColorStop(1, 'rgba(120,150,240,0)');
+    c.fillStyle = g; c.fillRect(-WR - 60, -WR - 60, 2 * WR + 120, 2 * WR + 120);
+    c.save(); c.rotate(a); c.drawImage(pics.wheel, -205, -205, 410, 410); c.lineCap = 'round';
+    for (let i = 0; i < 40; i++) {                               // the star of lights runs outwards
+      const b = TAU / 40 * i, far = [136, 96, 118, 88][i % 4], sx = Math.sin(b), sy = -Math.cos(b);
+      c.globalAlpha = .9; c.strokeStyle = '#ffe9b0'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(sx * 24, sy * 24); c.lineTo(sx * far, sy * far); c.stroke();
+      const u = mod(t * .45 + (i % 2) * .5, 1), r0 = 24 + (far - 24) * Math.max(0, u * 1.4 - .4), r1 = 24 + (far - 24) * Math.min(1, u * 1.4);
+      c.globalAlpha = 1; c.strokeStyle = '#ffffff'; c.lineWidth = 5.4; c.beginPath(); c.moveTo(sx * r0, sy * r0); c.lineTo(sx * r1, sy * r1); c.stroke();
     }
-    const leg = (x0, x1) => { c.beginPath(); c.moveTo(x0, Y + 8); c.lineTo(x1, Y + 134); c.stroke(); };
+    for (let i = 0; i < 60; i++) { const b = TAU / 60 * i; dot(c, Math.sin(b) * WR, -Math.cos(b) * WR, 2.6, '#ffffff', .25 + .75 * Math.max(0, Math.sin(t * 2.6 - i * TAU / 12))); }
+    c.restore();
+    const leg = (w, col, x0, x1) => { c.beginPath(); c.moveTo(x0, 6); c.lineTo(x1, 216); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
     c.lineCap = 'butt';
-    [['#3a2f22', 15], ['#eadcba', 11.5]].forEach(([col, w]) => { c.strokeStyle = col; c.lineWidth = w; leg(X - 3, X - 50); leg(X + 3, X + 52); });
-    [['#3a2f22', 19.5], ['#f1e4c4', 17.5], ['#b9584a', 11], ['#e2705f', 9.5]].forEach(([col, r]) => { c.fillStyle = col; c.beginPath(); c.arc(X, Y, r, 0, TAU); c.fill(); });
+    [[-3, -46, 8], [3, 46, 8], [-8, -112, 13], [8, 112, 13]].forEach(([x0, x1, w]) => { leg(w + 4, DARK, x0, x1); leg(w, '#c3cdec', x0, x1); leg(w * .4, '#eef1fb', x0 - w * .16, x1 - w * .16); });
+    for (let i = 0; i < 30; i++) {                               // the cabins always hang upright
+      const b = a + TAU / 30 * i;
+      c.save(); c.translate(Math.sin(b) * (WR + 2), -Math.cos(b) * (WR + 2)); c.rotate(.06 * Math.sin(t * 1.7 + i)); c.drawImage(pics.cabin, -13, -2, 26, 29.5); c.restore();
+    }
+    // the blue tent at the foot, with its little flags
+    const tent = () => { c.beginPath(); c.moveTo(-150, 218); c.lineTo(-142, 172); c.quadraticCurveTo(-74, 166, -46, 138); c.quadraticCurveTo(0, 128, 46, 138); c.quadraticCurveTo(74, 166, 142, 172); c.lineTo(150, 218); c.lineTo(138, 218); c.lineTo(132, 186); c.quadraticCurveTo(0, 150, -132, 186); c.lineTo(-138, 218); c.closePath(); };
+    c.lineJoin = 'round'; tent(); c.lineWidth = 5; c.strokeStyle = DARK; c.stroke(); c.fillStyle = '#4f74e0'; c.fill();
+    c.globalAlpha = .35 + .2 * Math.sin(t * 1.3); c.fillStyle = '#a9c0ff'; c.beginPath(); c.moveTo(-46, 138); c.quadraticCurveTo(0, 128, 46, 138); c.quadraticCurveTo(20, 150, 14, 166); c.lineTo(-14, 166); c.quadraticCurveTo(-20, 150, -46, 138); c.fill(); c.globalAlpha = 1;
+    for (let i = 0; i < 17; i++) { const u = (i + .5) / 17 * 2 - 1, x = u * 128, y = 169 + 17 * u * u; c.fillStyle = ['#e6736f', '#f3b93f', '#fffaf0', '#8fd0b8'][i % 4]; c.beginPath(); c.moveTo(x - 5, y); c.lineTo(x + 5, y); c.lineTo(x + 1.5 * Math.sin(t * 3 + i), y + 11); c.fill(); }
+    c.drawImage(pics.sign, -95, -77, 190, 160);
+    c.restore();
   }
 
   /* small paper people in the boats and the tuk-tuk. A person is drawn from the neck (0,0): head above, shirt below */
@@ -730,8 +794,10 @@ if (NY) {
 }
 
 /* text */
-// split into whole letters, so a Burmese letter keeps its vowel signs
-const pieces = t => window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(t)].map(q => q.segment) : [...t];
+// split into whole letters. Safari cuts some Burmese signs (\u1038, \u102C) off their letter and then shows a dotted circle,
+// so any piece that starts with a sign, or follows a stacking mark, is joined to the letter before it
+const pieces = t => (window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(t)].map(q => q.segment) : [...t])
+  .reduce((all, q) => { if (all.length && (/^[\p{M}\u200B-\u200D]/u.test(q) || /[\u1039\u200D]$/.test(all[all.length - 1]))) all[all.length - 1] += q; else all.push(q); return all; }, []);
 function letters(el, text) {
   el.textContent = '';
   pieces(text).forEach((ch, i) => {
@@ -909,7 +975,7 @@ async function makePicture() {
     const node = b.firstChild, range = document.createRange(); let at = 0, line = null;   // a long word that wraps
     pieces(b.textContent).forEach(q => {
       range.setStart(node, at); range.setEnd(node, at += q.length);
-      const r = range.getBoundingClientRect();
+      const all = [...range.getClientRects()], r = all.reverse().find(e => e.width) || range.getBoundingClientRect();   // Safari also lists an empty spot at the end of the line before
       if (line && (!r.height || Math.abs(r.top - line.top) < 3)) { line.t += q; return; }
       words.push(line = { t: q, top: r.top, x: r.left - br.left, y: r.top - br.top + r.height / 2, font });
     });
@@ -961,9 +1027,10 @@ async function makePicture() {
   const line = (el, y, start, min) => {
     const t = el.textContent; let fs = start;
     do { x.font = `400 ${fs}px ${fam}`; } while (x.measureText(t).width > 500 && (fs -= 2) > min);
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = 'rgba(0,0,0,.3)'; x.fillText(t, CX, y + 5);
-    x.fillStyle = getComputedStyle(el).color; x.fillText(t, CX, y);
+    const left = CX - x.measureText(t).width / 2;                                       // Safari does not centre Burmese by itself
+    x.textAlign = 'left'; x.textBaseline = 'middle';
+    x.fillStyle = 'rgba(0,0,0,.3)'; x.fillText(t, left, y + 5);
+    x.fillStyle = getComputedStyle(el).color; x.fillText(t, left, y);
   };
   line(l1, 226, 60, 30); line(l2, 312, 92, 34);
   if (NY) {   // the year, in big paper numbers beside the moon
